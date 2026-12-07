@@ -35,6 +35,7 @@
     flex-shrink: 0; color: #0f172a;
   }
   .hud-item { display: flex; align-items: center; gap: 6px; }
+  @media (max-width: 430px) { .hud-wallet { display: none; } }
   .hud-val { color: #0284c7; font-weight: 900; font-size: 15px; }
   .mute-btn {
     background: #f1f5f9; border: 1px solid rgba(15,23,42,0.14);
@@ -97,8 +98,7 @@
     <div class="hud-item">STG <span class="hud-val" id="hudStage">1</span></div>
     <div class="hud-item">SCORE <span class="hud-val" id="hudScore">0</span></div>
     <div class="hud-item">🏅 <span class="hud-val" id="hudRank" style="color:#ea580c;">-</span></div>
-    <div class="hud-item">💰 <span class="hud-val" id="hudPoints" style="color:#15803d;">0P</span></div>
-    <div class="hud-item">🎟️ <span class="hud-val" id="hudCoupons" style="color:#b45309;">0</span></div>
+    <div class="hud-item hud-wallet">💰 <span class="hud-val" id="hudPoints" style="color:#15803d;">0P</span> · 🎟️ <span class="hud-val" id="hudCoupons" style="color:#b45309;">0</span></div>
     <div class="hud-item" id="hudLives">❤️❤️❤️</div>
     <button class="mute-btn" id="rankOpenBtn" title="실시간 랭킹">🏆</button>
     <button class="mute-btn" id="muteBtn">🔊</button>
