@@ -164,8 +164,24 @@
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">💳 원하는 금액권으로 교환하기</div>
     <div id="couponTiers" style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px;"></div>
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 쿠폰 <span id="couponOwned">0</span>장</div>
-    <div id="couponList" style="max-height:210px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
-    <div style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">발급된 쿠폰은 이 기기에 저장됩니다.</div>
+    <div style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">금액권 쿠폰을 받은 뒤 <b>지급 신청</b>하면 <b>관리자 확인 후 순차 지급</b>됩니다.</div>
+    <div id="couponList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
+    <div style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">발급된 쿠폰과 신청 내역은 이 기기에 저장됩니다.</div>
+  </div>
+</div>
+
+<!-- 💸 쿠폰 지급 신청 모달 -->
+<div class="overlay" id="payoutModal" style="z-index:28;">
+  <div class="modal" style="max-width:360px; text-align:left; border-color:#0ea5e9;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h2 style="margin:0; font-size:17px;">💸 쿠폰 지급 신청</h2>
+      <button id="payoutCloseBtn" style="border:none; background:#f1f5f9; border-radius:8px; padding:4px 10px; font-weight:800; cursor:pointer;">닫기</button>
+    </div>
+    <div id="payoutSummary" style="font-size:12px; font-weight:800; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:8px 10px; margin-bottom:10px; line-height:1.5;"></div>
+    <label for="payoutContact" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">받을 연락처 또는 닉네임</label>
+    <input id="payoutContact" type="text" maxlength="40" autocomplete="off" placeholder="예: 카톡 닉네임 abc123 / 010-0000-0000" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
+    <div style="font-size:11px; color:#64748b; line-height:1.55; margin-bottom:12px;">관리자 확인 후 순차 지급됩니다. 입력한 정보는 지금은 이 기기에만 저장되고, 정산 시스템이 연결되면 관리자에게 전달됩니다.</div>
+    <button id="payoutSubmitBtn" class="btn-play" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);">지급 신청하기</button>
   </div>
 </div>
 
@@ -254,26 +270,98 @@
       box.innerHTML = '<div style="padding:16px; text-align:center; color:#94a3b8; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">아직 교환한 쿠폰이 없어요.<br>포인트를 모아 첫 쿠폰을 받아 보세요!</div>';
       return;
     }
-    box.innerHTML = couponLog.map((c, i) => `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:${c.used ? '#f8fafc' : '#fffbeb'}; border:1px solid ${c.used ? '#e2e8f0' : '#fcd34d'};">
-        <div>
-          <div style="font-weight:900; font-size:13px; color:${c.used ? '#94a3b8' : '#b45309'};">🎟️ ${fmtP(couponAmount(c))}원 쿠폰</div>
-          <div style="font-size:10px; color:#64748b; letter-spacing:0.3px;">코드 ${c.code}</div>
-          <div style="font-size:10px; color:#94a3b8;">${c.at} 발급 · ${c.used ? '사용 완료' : '사용 가능'}</div>
+    box.innerHTML = couponLog.map((c, i) => {
+      const st = couponStatus(c);
+      const amount = fmtP(couponAmount(c));
+      const badge = st === 'pending'
+        ? '<span style="font-size:10px; font-weight:900; color:#0369a1; background:#e0f2fe; border:1px solid #7dd3fc; border-radius:99px; padding:2px 8px;">⏳ 정산 대기중</span>'
+        : st === 'paid'
+          ? '<span style="font-size:10px; font-weight:900; color:#15803d; background:#dcfce7; border:1px solid #86efac; border-radius:99px; padding:2px 8px;">✅ 지급 완료</span>'
+          : '<span style="font-size:10px; font-weight:900; color:#b45309; background:#fef3c7; border:1px solid #fcd34d; border-radius:99px; padding:2px 8px;">🎟️ 지급 신청 가능</span>';
+      const btn = st === 'issued'
+        ? `<button data-idx="${i}" class="coupon-payout" style="border:none; border-radius:8px; padding:7px 10px; font-size:11px; font-weight:900; background:#0ea5e9; color:#fff; cursor:pointer; white-space:nowrap;">지급 신청</button>`
+        : st === 'pending'
+          ? '<button disabled style="border:none; border-radius:8px; padding:7px 10px; font-size:11px; font-weight:900; background:#e2e8f0; color:#64748b; cursor:default; white-space:nowrap;">신청됨</button>'
+          : '<button disabled style="border:none; border-radius:8px; padding:7px 10px; font-size:11px; font-weight:900; background:#dcfce7; color:#15803d; cursor:default; white-space:nowrap;">완료</button>';
+      const meta = st === 'pending' && c.requestedAt
+        ? `<div style="font-size:10px; color:#0369a1; margin-top:2px;">신청 ${c.requestedAt}${c.contact ? ' · ' + c.contact : ''}</div>`
+        : '';
+      return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:${st === 'issued' ? '#fffbeb' : '#f8fafc'}; border:1px solid ${st === 'issued' ? '#fcd34d' : '#e2e8f0'};">
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-weight:900; font-size:13px; color:${st === 'issued' ? '#b45309' : '#334155'};">🎟️ ${amount}원 쿠폰</span>${badge}
+          </div>
+          <div style="font-size:10px; color:#64748b; letter-spacing:0.3px; margin-top:2px;">코드 ${c.code}</div>
+          <div style="font-size:10px; color:#94a3b8;">${c.at} 발급</div>
+          ${meta}
         </div>
-        <button data-idx="${i}" class="coupon-use" ${c.used ? 'disabled' : ''} style="border:none; border-radius:8px; padding:6px 10px; font-size:11px; font-weight:900; background:${c.used ? '#e2e8f0' : '#0ea5e9'}; color:${c.used ? '#94a3b8' : '#fff'}; cursor:${c.used ? 'default' : 'pointer'};">${c.used ? '사용됨' : '사용'}</button>
-      </div>`).join('');
-    box.querySelectorAll('.coupon-use').forEach(btn => {
-      btn.onclick = () => {
-        const i = Number(btn.dataset.idx);
-        if (!couponLog[i] || couponLog[i].used) return;
-        couponLog[i].used = true;
-        localStorage.setItem('dolseonggu_coupon_log', JSON.stringify(couponLog));
-        updateWallet();
-        toast('쿠폰을 사용 처리했어요.');
-      };
+        ${btn}
+      </div>`;
+    }).join('');
+    box.querySelectorAll('.coupon-payout').forEach(btn => {
+      btn.onclick = () => openPayout(Number(btn.dataset.idx));
     });
   }
+
+  // 'issued'(신청 가능) → 'pending'(정산 대기중) → 'paid'(지급 완료)
+  function couponStatus(c) {
+    if (c.status) return c.status;
+    return c.used ? 'paid' : 'issued';
+  }
+
+  function nowStamp() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  let payoutTargetIdx = -1;
+  function openPayout(idx) {
+    const c = couponLog[idx];
+    if (!c || couponStatus(c) !== 'issued') return;
+    payoutTargetIdx = idx;
+    document.getElementById('payoutSummary').innerHTML =
+      `🎟️ <b>${fmtP(couponAmount(c))}원 쿠폰</b><br><span style="font-size:11px; font-weight:700; color:#0369a1;">코드 ${c.code}</span>`;
+    const input = document.getElementById('payoutContact');
+    input.value = c.contact || '';
+    document.getElementById('payoutModal').classList.add('open');
+    setTimeout(() => { try { input.focus(); } catch (_) {} }, 80);
+  }
+
+  function closePayout() {
+    document.getElementById('payoutModal').classList.remove('open');
+    payoutTargetIdx = -1;
+  }
+
+  function submitPayout() {
+    const c = couponLog[payoutTargetIdx];
+    if (!c) { closePayout(); return; }
+    if (couponStatus(c) !== 'issued') { closePayout(); return; }
+    const input = document.getElementById('payoutContact');
+    const contact = (input.value || '').trim();
+    if (!contact) {
+      toast('받을 연락처나 닉네임을 입력해 주세요');
+      try { input.focus(); } catch (_) {}
+      return;
+    }
+    c.status = 'pending';
+    c.contact = contact;
+    c.requestedAt = nowStamp();
+    localStorage.setItem('dolseonggu_coupon_log', JSON.stringify(couponLog));
+    closePayout();
+    updateWallet();
+    playPop(988, 0.14, 'sine', 0.2);
+    setTimeout(() => playPop(1318, 0.18, 'sine', 0.2), 90);
+    toast('지급 신청 완료! 관리자 확인 후 순차 지급됩니다');
+  }
+
+  document.getElementById('payoutCloseBtn').onclick = closePayout;
+  document.getElementById('payoutSubmitBtn').onclick = submitPayout;
+  document.getElementById('payoutContact').addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitPayout();
+  });
+
 
   function updateWallet() {
     const hp = document.getElementById('hudPoints');
