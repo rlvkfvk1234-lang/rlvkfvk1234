@@ -145,6 +145,7 @@
       <span id="serverChip" style="display:none; background:#dcfce7; border:1px solid #4ade80; color:#15803d; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">🛰️ 서버 연결</span>
       <span id="offlineChip" style="display:none; background:#fef3c7; border:1px solid #fbbf24; color:#b45309; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">오프라인</span>
     </div>
+    <div id="menuRuleLine" style="font-size:10px; color:#64748b; margin-bottom:10px; line-height:1.5;">🕘 쿠폰 신청은 매일 <b>21:00~23:00</b> · 랭킹·포인트는 매일 <b>자정</b>에 초기화</div>
     <div style="display:flex; gap:6px; margin-bottom:10px;">
       <button id="exchangeBtn" style="flex:1; padding:9px 6px; border:none; border-radius:11px; background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 4px 12px rgba(245,158,11,0.35);">🎟️ 쿠폰 신청</button>
       <button id="couponBoxBtn" style="flex:0 0 84px; padding:9px 4px; border:1px solid #fbbf24; border-radius:11px; background:#fffbeb; color:#b45309; font-size:13px; font-weight:900; cursor:pointer;">쿠폰함</button>
@@ -187,7 +188,8 @@
       <h2 style="margin:0; font-size:18px;">🎟️ 쿠폰함 · 쿠폰 신청</h2>
       <button id="couponCloseBtn" style="border:none; background:#f1f5f9; border-radius:8px; padding:4px 10px; font-weight:800; cursor:pointer;">닫기</button>
     </div>
-    <div id="couponBalance" style="font-size:12px; font-weight:800; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:8px 10px; margin-bottom:10px;">💰 0P · 0위 · 🎟️ 신청 0건</div>
+    <div id="couponBalance" style="font-size:12px; font-weight:800; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:8px 10px; margin-bottom:8px;">💰 0P · 0위 · 🎟️ 신청 0건</div>
+    <div id="couponWindowNote" style="font-size:11px; font-weight:800; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:7px 10px; margin-bottom:10px; line-height:1.45;">매일 21:00~23:00에만 신청할 수 있어요</div>
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">💳 금액권 고르기 (2P = 1원)</div>
     <div id="couponTiers" style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px;"></div>
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 신청 <span id="couponOwned">0</span>건</div>
@@ -290,6 +292,36 @@
    * 포인트는 쌓이지 않는다. 잔액 = 지금 내 등수 포인트.
    * 1~5등 500P, 6~10등 300P, 11~20등 100P, 20위 밖 0P.
    * 규칙이 또 바뀌면 이 블록만 고친다. */
+  // 쿠폰 신청 창 (한국시간 21:00~23:00). 랭킹·포인트는 매일 자정에 초기화.
+  const COUPON_WINDOW = { start: 21, end: 23 };
+  function kstParts() {
+    const d = new Date(Date.now() + 9 * 3600 * 1000);
+    return { h: d.getUTCHours(), m: d.getUTCMinutes() };
+  }
+  function localWindow() {
+    const { h, m } = kstParts();
+    const now = h * 60 + m;
+    const openMin = COUPON_WINDOW.start * 60;
+    const closeMin = COUPON_WINDOW.end * 60;
+    const open = now >= openMin && now < closeMin;
+    let mins;
+    if (open) mins = closeMin - now;
+    else if (now < openMin) mins = openMin - now;
+    else mins = 24 * 60 - now + openMin;
+    return { open, h, m, mins, leftText: `${Math.floor(mins / 60)}시간 ${mins % 60}분` };
+  }
+  // 서버가 window_open을 주면 그게 진실, 아니면 기기 시계로 판단
+  function couponWindow() {
+    const w = localWindow();
+    if (server.online && server.known && typeof server.windowOpen === 'boolean') w.open = server.windowOpen;
+    return w;
+  }
+  function windowMsg(w) {
+    const now = `${String(w.h).padStart(2, '0')}:${String(w.m).padStart(2, '0')}`;
+    if (w.open) return `지금 ${now} · ${COUPON_WINDOW.end}:00까지 신청할 수 있어요`;
+    return `매일 ${COUPON_WINDOW.start}:00~${COUPON_WINDOW.end}:00에만 신청할 수 있어요 · 지금 ${now}, ${w.leftText} 후에 열려요`;
+  }
+
   const POINT_RULES = {
     prizeFor(rank) {
       const r = Number(rank) || 99;
@@ -309,11 +341,11 @@
     },
     // 랭킹 화면 하단 한 줄
     rankFootnote() {
-      return '등수 포인트가 판마다 쌓여요. 1~5등 500P · 6~10등 300P · 11~20등 100P (20위 밖 0P)';
+      return '등수 포인트는 판마다 쌓이고, 랭킹·포인트는 매일 자정(00:00)에 초기화돼요. 쿠폰 신청은 21:00~23:00.';
     },
     // 쿠폰함 안내
     couponNote() {
-      return '모은 포인트로 금액권 쿠폰을 신청해요. 2P = 1원 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.';
+      return '모은 포인트로 금액권 쿠폰을 신청해요. 2P = 1원 · 신청은 매일 21:00~23:00, 한 번에 한 건. 관리자 확인 후 지급됩니다.';
     }
   };
 
@@ -331,7 +363,7 @@
   let nickname = (localStorage.getItem('dolseonggu_nick') || '').trim().slice(0, 12);
 
   // 서버가 준 값이 진실. offline이면 로컬 값을 그대로 쓴다.
-  const server = { online: false, offline: false, known: false, balance: null, rank: null, prize: null, todayRequest: false, requests: [] };
+  const server = { online: false, offline: false, known: false, balance: null, rank: null, prize: null, windowOpen: null, requests: [] };
 
   async function rpc(fn, body) {
     if (!apiReady()) throw new Error('api_disabled');
@@ -409,7 +441,7 @@
         applyServerBalance(s.balance);
         if (Number.isFinite(Number(s.rank))) server.rank = Number(s.rank);
         if (Number.isFinite(Number(s.prize))) server.prize = Number(s.prize);
-        server.todayRequest = !!(s.today_request || s.todayRequest);
+        if (typeof s.window_open === 'boolean') server.windowOpen = s.window_open;
         server.requests = Array.isArray(s.requests) ? s.requests : [];
       } else {
         server.requests = [];
@@ -437,7 +469,6 @@
         server.known = true;
         if (Number.isFinite(Number(r.rank))) server.rank = Number(r.rank);
         if (Number.isFinite(Number(r.prize))) server.prize = Number(r.prize);
-        if (r.today_request !== undefined) server.todayRequest = !!r.today_request;
         if (typeof r.nickname === 'string' && r.nickname) {
           nickname = r.nickname.trim().slice(0, 12);
           localStorage.setItem('dolseonggu_nick', nickname);
@@ -485,6 +516,7 @@
     const m = String((e && e.message) || e || '');
     const need = ctx && ctx.need ? ctx.need : 0;
     const bal = ctx && ctx.bal != null ? ctx.bal : balance();
+    if (m.includes('outside_window')) return '지금은 신청 시간이 아니에요. 매일 21:00~23:00에만 신청할 수 있어요';
     if (m.includes('already_pending')) return '이미 신청한 쿠폰이 있어요. 정산이 끝나면 다시 신청해 주세요';
     if (m.includes('not_enough_points')) {
       return need ? `포인트가 모자라요 (${fmtP(bal)}P / ${fmtP(need)}P 필요)` : '포인트가 모자라요';
@@ -546,13 +578,16 @@
     if (!box) return;
     const bal = balance();
     const pending = hasPendingRequest();
+    const win = couponWindow();
     box.innerHTML = COUPON_TIERS.map(t => {
-      const ok = !pending && bal >= t.points;
+      const ok = win.open && !pending && bal >= t.points;
       const bg = ok ? 'linear-gradient(135deg,#f59e0b,#ef4444)' : '#e2e8f0';
       const fg = ok ? '#fff' : '#94a3b8';
       const sub = pending
         ? '신청 진행중'
-        : (bal >= t.points ? '신청 가능' : `${fmtP(t.points - bal)}P 부족`);
+        : (!win.open
+          ? `${COUPON_WINDOW.start}:00~${COUPON_WINDOW.end}:00에 신청`
+          : (bal >= t.points ? '신청 가능' : `${fmtP(t.points - bal)}P 부족`));
       return `<button data-krw="${t.krw}" class="coupon-tier" ${ok ? '' : 'disabled'} style="border:none; border-radius:12px; padding:9px 6px; text-align:center; cursor:${ok ? 'pointer' : 'default'}; background:${bg}; color:${fg}; box-shadow:${ok ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
         <div style="font-size:14px; font-weight:900;">${fmtP(t.krw)}원 쿠폰</div>
         <div style="font-size:10px; font-weight:800; margin-top:2px;">${fmtP(t.points)}P 필요 · ${sub}</div>
@@ -632,6 +667,11 @@
       return;
     }
     if (!payoutTier) { closePayout(); return; }
+    // 매일 21:00~23:00(한국시간)에만 신청 가능
+    if (!couponWindow().open) {
+      toast(couponErrText({ message: 'outside_window' }));
+      return;
+    }
     const need = payoutTier.points;
     const krw = payoutTier.krw;
     const btn = document.getElementById('payoutSubmitBtn');
@@ -717,6 +757,8 @@
     if (owned) owned.textContent = cnt;
     const note = document.getElementById('couponRuleNote');
     if (note) note.textContent = POINT_RULES.couponNote();
+    const winNote = document.getElementById('couponWindowNote');
+    if (winNote) winNote.textContent = windowMsg(couponWindow());
     setNickLabel();
     renderCouponTiers();
     renderCouponList();
