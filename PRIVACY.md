@@ -60,6 +60,7 @@
 | `ACCESS_NETWORK_STATE` | 광고 요청 시 네트워크 연결 상태 확인 (Google Mobile Ads SDK) |
 | `com.google.android.gms.permission.AD_ID` | 광고 ID 사용 (Android 13 이상) |
 | `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_TOPICS` | Android Privacy Sandbox 광고 API 사용 (Google Mobile Ads SDK) |
+| `WAKE_LOCK`, `FOREGROUND_SERVICE` | Google Mobile Ads SDK 가 광고 수신·예약 작업을 처리할 때 사용 (앱이 별도로 사용자를 추적하지 않음) |
 
 - 위치, 저장공간, 연락처, 사진, 카메라, 마이크 권한은 요청하지 않습니다.
 
@@ -105,7 +106,7 @@
 - The app shows **Google AdMob interstitial ads every 5 stages**. To serve ads, Google LLC and its ad partners may automatically collect and process the **advertising ID (AD_ID), App Set ID, IP address, approximate location derived from IP, device information (model, OS version, screen size, language), ad impression/click events, and diagnostic logs**, and may transfer this data internationally (e.g., to the United States).
 - Google's handling of this data: https://policies.google.com/privacy and https://policies.google.com/technologies/partner-sites
 - Users can opt out of personalized advertising or reset/delete the advertising ID in **Settings → Google → Ads** (https://adssettings.google.com). The app still works normally, showing non-personalized ads.
-- Permissions: `VIBRATE` (haptics), `INTERNET` and `ACCESS_NETWORK_STATE` (ads), `com.google.android.gms.permission.AD_ID` (advertising ID), and the Android Privacy Sandbox ad permissions (`ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_TOPICS`). No location, storage, contacts, camera, or microphone permissions are requested.
+- Permissions: `VIBRATE` (haptics), `INTERNET` and `ACCESS_NETWORK_STATE` (ads), `com.google.android.gms.permission.AD_ID` (advertising ID), the Android Privacy Sandbox ad permissions (`ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_TOPICS`), and `WAKE_LOCK` / `FOREGROUND_SERVICE` used internally by the Google Mobile Ads SDK. No location, storage, contacts, camera, or microphone permissions are requested.
 - The developer does not sell or share personal data; only Google's automatic processing through the ad SDK takes place.
 - The app is not directed to children under 14 and is not configured as a child-directed app for AdMob.
 - The developer holds no personal data to access, correct, or delete; device-stored game data can be deleted at any time by uninstalling the app or clearing its data.
