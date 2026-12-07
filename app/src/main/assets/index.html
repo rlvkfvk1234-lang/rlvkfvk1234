@@ -188,10 +188,10 @@
       <button id="couponCloseBtn" style="border:none; background:#f1f5f9; border-radius:8px; padding:4px 10px; font-weight:800; cursor:pointer;">닫기</button>
     </div>
     <div id="couponBalance" style="font-size:12px; font-weight:800; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:8px 10px; margin-bottom:10px;">💰 0P · 0위 · 🎟️ 신청 0건</div>
-    <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">💳 금액권 고르기 (5P = 1원)</div>
+    <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">💳 금액권 고르기 (2P = 1원)</div>
     <div id="couponTiers" style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px;"></div>
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 신청 <span id="couponOwned">0</span>건</div>
-    <div id="couponRuleNote" style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">모은 포인트로 금액권 쿠폰을 신청해요. 5P = 1원 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.</div>
+    <div id="couponRuleNote" style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">모은 포인트로 금액권 쿠폰을 신청해요. 2P = 1원 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.</div>
     <div id="couponList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
     <div id="couponStoreNote" style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">신청 내역은 서버에 접수되고, 관리자 확인 후 순차 지급됩니다.</div>
     <div id="deviceLine" style="margin-top:4px; font-size:9px; color:#cbd5e1; text-align:center; letter-spacing:0.4px;"></div>
@@ -234,7 +234,7 @@
     </div>
     <div style="font-size:11px; color:#64748b; margin-bottom:10px;">
       1~5등 <b>500P</b> · 6~10등 <b>300P</b> · 11~20등 <b>100P</b><br>
-      <span style="color:#b45309; font-weight:800;">등수 포인트가 판마다 쌓여요 · 1,000원 쿠폰 = 5,000P 🎟️</span>
+      <span style="color:#b45309; font-weight:800;">등수 포인트가 판마다 쌓여요 · 1,000원 쿠폰 = 2,000P 🎟️</span>
     </div>
     <div id="rankList" style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; font-size:12px;"></div>
     <div id="rankNote" style="margin-top:8px; font-size:10px; color:#94a3b8; line-height:1.5; text-align:center;"></div>
@@ -264,12 +264,12 @@
   let bestScore = Number(localStorage.getItem('brick_breaker_best') || 0);
   let myPoints = Number(localStorage.getItem('dolseonggu_points') || 0);
   let top5 = JSON.parse(localStorage.getItem('brick_breaker_top5') || '[]');
-  // 쿠폰 금액권과 필요 포인트 (5P = 1원)
+  // 쿠폰 금액권과 필요 포인트 (2P = 1원)
   const COUPON_TIERS = [
-    { krw: 1000, points: 5000 },
-    { krw: 3000, points: 15000 },
-    { krw: 5000, points: 25000 },
-    { krw: 10000, points: 50000 }
+    { krw: 1000, points: 2000 },
+    { krw: 3000, points: 6000 },
+    { krw: 5000, points: 10000 },
+    { krw: 10000, points: 20000 }
   ];
   function fmtP(n) { return Number(n).toLocaleString('ko-KR'); }
 
@@ -313,7 +313,7 @@
     },
     // 쿠폰함 안내
     couponNote() {
-      return '모은 포인트로 금액권 쿠폰을 신청해요. 5P = 1원 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.';
+      return '모은 포인트로 금액권 쿠폰을 신청해요. 2P = 1원 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.';
     }
   };
 
