@@ -140,6 +140,11 @@
       <div id="myPointBadge" style="background:#dcfce7; color:#15803d; border:1px solid #4ade80; border-radius:99px; padding:4px 12px; font-size:12px; font-weight:800;">💰 보유 포인트: 0P</div>
       <div id="myCouponBadge" style="background:#fef3c7; color:#b45309; border:1px solid #f59e0b; border-radius:99px; padding:4px 12px; font-size:12px; font-weight:800;">🎟️ 쿠폰 0장</div>
     </div>
+    <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+      <button id="nickEditBtn" type="button" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:99px; padding:3px 10px; font-size:11px; font-weight:800; color:#334155; cursor:pointer;">👤 <span id="nickLabel">플레이어</span> · 변경</button>
+      <span id="serverChip" style="display:none; background:#dcfce7; border:1px solid #4ade80; color:#15803d; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">🛰️ 서버 연결</span>
+      <span id="offlineChip" style="display:none; background:#fef3c7; border:1px solid #fbbf24; color:#b45309; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">오프라인</span>
+    </div>
     <div style="display:flex; gap:6px; margin-bottom:10px;">
       <button id="exchangeBtn" style="flex:1; padding:9px 6px; border:none; border-radius:11px; background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 4px 12px rgba(245,158,11,0.35);">🎟️ 포인트 → 쿠폰 교환</button>
       <button id="couponBoxBtn" style="flex:0 0 84px; padding:9px 4px; border:1px solid #fbbf24; border-radius:11px; background:#fffbeb; color:#b45309; font-size:13px; font-weight:900; cursor:pointer;">쿠폰함</button>
@@ -188,7 +193,8 @@
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 쿠폰 <span id="couponOwned">0</span>장</div>
     <div style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">금액권 쿠폰을 받은 뒤 <b>지급 신청</b>하면 <b>관리자 확인 후 순차 지급</b>됩니다.</div>
     <div id="couponList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
-    <div style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">발급된 쿠폰과 신청 내역은 이 기기에 저장됩니다.</div>
+    <div id="couponStoreNote" style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">신청 내역은 서버에 접수되고, 관리자 확인 후 순차 지급됩니다.</div>
+    <div id="deviceLine" style="margin-top:4px; font-size:9px; color:#cbd5e1; text-align:center; letter-spacing:0.4px;"></div>
   </div>
 </div>
 
@@ -202,8 +208,20 @@
     <div id="payoutSummary" style="font-size:12px; font-weight:800; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:8px 10px; margin-bottom:10px; line-height:1.5;"></div>
     <label for="payoutContact" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">받을 연락처 또는 닉네임</label>
     <input id="payoutContact" type="text" maxlength="40" autocomplete="off" placeholder="예: 카톡 닉네임 abc123 / 010-0000-0000" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
-    <div style="font-size:11px; color:#64748b; line-height:1.55; margin-bottom:12px;">관리자 확인 후 순차 지급됩니다. 입력한 정보는 지금은 이 기기에만 저장되고, 정산 시스템이 연결되면 관리자에게 전달됩니다.</div>
+    <div id="payoutNote" style="font-size:11px; color:#64748b; line-height:1.55; margin-bottom:12px;">관리자 확인 후 순차 지급됩니다. 입력한 연락처는 쿠폰 지급 확인용으로 서버에 저장됩니다.</div>
     <button id="payoutSubmitBtn" class="btn-play" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);">지급 신청하기</button>
+  </div>
+</div>
+
+<!-- 👤 닉네임 정하기 / 바꾸기 모달 -->
+<div class="overlay" id="nickModal" style="z-index:40;">
+  <div class="modal" style="max-width:340px;">
+    <h2 id="nickTitle">👤 닉네임 정하기</h2>
+    <p id="nickDesc">랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있어요.</p>
+    <input id="nickInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="예: 돌성구1234" style="width:100%; box-sizing:border-box; padding:12px 14px; border:2px solid #7dd3fc; border-radius:12px; font-size:16px; font-weight:800; text-align:center; color:#0f172a; margin-bottom:8px;" />
+    <div id="nickErr" style="min-height:16px; font-size:11px; font-weight:800; color:#dc2626; margin-bottom:8px;"></div>
+    <button class="btn-play" id="nickSaveBtn" type="button">이 이름으로 시작</button>
+    <button id="nickCancelBtn" type="button" style="display:none; margin-top:8px; width:100%; padding:9px; border:1px solid #cbd5e1; border-radius:12px; background:#f8fafc; color:#475569; font-size:13px; font-weight:800; cursor:pointer;">닫기</button>
   </div>
 </div>
 
@@ -219,6 +237,7 @@
       <span style="color:#b45309; font-weight:800;">모은 포인트는 금액권 쿠폰으로 교환할 수 있어요 🎟️ (1,000P·3,000P·5,000P·10,000P)</span>
     </div>
     <div id="rankList" style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; font-size:12px;"></div>
+    <div id="rankNote" style="margin-top:8px; font-size:10px; color:#94a3b8; line-height:1.5; text-align:center;"></div>
   </div>
 </div>
 
@@ -251,6 +270,217 @@
   if (!Array.isArray(couponLog)) couponLog = [];
   function fmtP(n) { return Number(n).toLocaleString('ko-KR'); }
 
+  /* =========================================================================
+   * 서버(Supabase) — 실시간 랭킹 · 서버 포인트 · 쿠폰 지급 신청
+   * url/key를 비우면 예전처럼 localStorage 데모 모드로만 동작한다.
+   * 앱은 테이블에 직접 못 붙고 아래 RPC 4개만 부를 수 있다.
+   * 미니앱은 네트워크가 막혀 있으므로 fetch 실패는 정상 상황으로 보고 조용히 폴백한다.
+   * ========================================================================= */
+  const DOL_API = {
+    url: 'https://zbpspeqqkjvkwxyettfk.supabase.co',
+    key: 'sb_publishable_RlWw7qiGNXB8qDEkMjQ2Sw_LzspRxOq'
+  };
+  const API_TIMEOUT_MS = 7000;
+  function apiReady() { return !!(DOL_API.url && DOL_API.key); }
+
+  /* ── 포인트 적립 규칙 · 안내 문구 ──────────────────────────────────
+   * 규칙이 바뀌면(예: '랭킹으로만 유지' 방식) 이 블록만 고치면 된다.
+   * 화면 곳곳에 문구를 흩어 쓰지 말 것. */
+  const POINT_RULES = {
+    minPlayers: 20,      // 이 인원이 안 되면 등수 포인트 적립 없음
+    dailyCap: 2000,      // 1인 하루 적립 상한(P)
+    rankFootnote() {
+      return `참가자가 ${POINT_RULES.minPlayers}명을 넘으면 등수 포인트가 적립돼요. (하루 최대 ${POINT_RULES.dailyCap.toLocaleString('ko-KR')}P)`;
+    },
+    // 적립이 0일 때 결과 화면에 덧붙이는 말
+    zeroAwardTail(players) {
+      const n = Number(players);
+      if (Number.isFinite(n) && n < POINT_RULES.minPlayers) {
+        return ` · +0P <span style="color:#b45309; font-weight:800;">(참가자 ${POINT_RULES.minPlayers}명 넘으면 적립)</span>`;
+      }
+      return ' · 순위권 밖';
+    },
+    awardTail(aw) {
+      return ` · <b style="color:#15803d">+${fmtP(aw)}P</b>`;
+    }
+  };
+
+  function makeDeviceId() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    } catch (_) {}
+    let s = '';
+    for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+    return `${s.slice(0,8)}-${s.slice(8,12)}-4${s.slice(13,16)}-a${s.slice(17,20)}-${s.slice(20,32)}`;
+  }
+  let deviceId = localStorage.getItem('dolseonggu_device');
+  if (!deviceId) { deviceId = makeDeviceId(); localStorage.setItem('dolseonggu_device', deviceId); }
+
+  let nickname = (localStorage.getItem('dolseonggu_nick') || '').trim().slice(0, 12);
+
+  // 서버가 준 값이 진실. offline이면 로컬 값을 그대로 쓴다.
+  const server = { online: false, offline: false, known: false, balance: null, rank: null, players: null, requests: [] };
+
+  async function rpc(fn, body) {
+    if (!apiReady()) throw new Error('api_disabled');
+    let ctrl = null;
+    try { ctrl = new AbortController(); } catch (_) {}
+    const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (_) {} }, API_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${DOL_API.url.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, {
+        method: 'POST',
+        headers: {
+          'apikey': DOL_API.key,
+          'Authorization': `Bearer ${DOL_API.key}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(body || {}),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      const raw = await res.text();
+      let data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch (_) { data = raw; }
+      if (!res.ok) {
+        const msg = (data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`;
+        const err = new Error(String(msg));
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function paintServerState() {
+    const sc = document.getElementById('serverChip');
+    const oc = document.getElementById('offlineChip');
+    if (sc) sc.style.display = server.online ? 'inline-block' : 'none';
+    if (oc) oc.style.display = (!server.online && server.offline) ? 'inline-block' : 'none';
+    const note = document.getElementById('couponStoreNote');
+    if (note) note.textContent = (server.online && server.known)
+      ? '신청 내역은 서버에 접수되고, 관리자 확인 후 순차 지급됩니다.'
+      : '발급된 쿠폰과 신청 내역은 이 기기에만 저장됩니다.';
+    const pn = document.getElementById('payoutNote');
+    if (pn) pn.textContent = (server.online && server.known)
+      ? '관리자 확인 후 순차 지급됩니다. 입력한 연락처는 쿠폰 지급 확인용으로 서버에 저장됩니다.'
+      : '관리자 확인 후 순차 지급됩니다. 입력한 정보는 이 기기에만 저장됩니다.';
+  }
+
+  function serverOk() { server.online = true; paintServerState(); }
+  function serverFail() { server.online = false; server.offline = true; paintServerState(); }
+
+  function balance() { return (server.online && server.balance != null) ? server.balance : myPoints; }
+
+  function applyServerBalance(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return;
+    server.balance = n;
+    myPoints = n;
+    localStorage.setItem('dolseonggu_points', String(myPoints));
+  }
+
+  // 내 상태(잔액·신청 내역)를 서버에서 다시 받아온다.
+  async function refreshStatus() {
+    if (!apiReady()) return null;
+    try {
+      const s = await rpc('my_status', { p_device_id: deviceId });
+      serverOk();
+      if (s && s.found) {
+        server.known = true;
+        if (typeof s.nickname === 'string' && s.nickname && !nickname) {
+          nickname = s.nickname.trim().slice(0, 12);
+          localStorage.setItem('dolseonggu_nick', nickname);
+        }
+        applyServerBalance(s.balance);
+        server.requests = Array.isArray(s.requests) ? s.requests : [];
+      } else {
+        server.requests = [];
+      }
+      paintServerState();
+      return s;
+    } catch (_) {
+      serverFail();
+      return null;
+    }
+  }
+
+  // 한 판 기록 제출. 성공하면 서버 등수·적립 포인트를 돌려주고, 실패하면 null.
+  async function submitRun(score, stage) {
+    if (!apiReady()) return null;
+    try {
+      const r = await rpc('submit_run', {
+        p_device_id: deviceId,
+        p_nickname: nickname || '플레이어',
+        p_score: Math.max(0, Math.round(Number(score) || 0)),
+        p_stage: Math.max(1, Math.round(Number(stage) || 1))
+      });
+      serverOk();
+      if (r && typeof r === 'object') {
+        server.known = true;
+        if (Number.isFinite(Number(r.rank))) server.rank = Number(r.rank);
+        // players: 보정 SQL 이후에 내려오는 참가자 수. 없는 버전이면 null로 둔다.
+        server.players = Number.isFinite(Number(r.players)) ? Number(r.players) : null;
+        if (typeof r.nickname === 'string' && r.nickname) {
+          nickname = r.nickname.trim().slice(0, 12);
+          localStorage.setItem('dolseonggu_nick', nickname);
+        }
+        applyServerBalance(r.balance);
+      }
+      paintServerState();
+      return r;
+    } catch (_) {
+      serverFail();
+      return null;
+    }
+  }
+
+  async function loadLeaderboard() {
+    if (!apiReady()) return null;
+    try {
+      const rows = await rpc('get_leaderboard', { p_limit: 20 });
+      serverOk();
+      return Array.isArray(rows) ? rows : [];
+    } catch (_) {
+      serverFail();
+      return null;
+    }
+  }
+
+  async function requestCouponServer(amount, contact) {
+    try {
+      const r = await rpc('request_coupon', {
+        p_device_id: deviceId,
+        p_contact: contact,
+        p_coupon_krw: amount
+      });
+      serverOk();
+      if (r && typeof r.balance === 'number') applyServerBalance(r.balance);
+      paintServerState();
+      return r;
+    } catch (e) {
+      if (!e || !e.status) serverFail();   // 네트워크 자체가 막힌 경우만 오프라인
+      throw e;
+    }
+  }
+
+  function couponErrText(e) {
+    const m = String((e && e.message) || e || '');
+    if (m.includes('not_enough_points')) return '포인트가 부족해요. 조금 더 모으면 신청할 수 있어요';
+    if (m.includes('already_pending')) return '이미 신청한 쿠폰이 있어요. 정산이 끝나면 다시 신청해 주세요';
+    if (m.includes('contact_required')) return '받을 연락처나 닉네임을 확인해 주세요';
+    if (m.includes('invalid_coupon')) return '쿠폰 금액이 올바르지 않아요';
+    if (m.includes('player_not_found')) return '먼저 한 판 플레이해서 기록을 남겨 주세요';
+    return '신청이 안 됐어요. 잠시 후 다시 시도해 주세요';
+  }
+
+  function setNickLabel() {
+    const el = document.getElementById('nickLabel');
+    if (el) el.textContent = nickname || '플레이어';
+  }
+
   function toast(msg) {
     let el = document.getElementById('toast');
     if (!el) {
@@ -270,24 +500,31 @@
   function renderCouponTiers() {
     const box = document.getElementById('couponTiers');
     if (!box) return;
+    const bal = balance();
     box.innerHTML = COUPON_TIERS.map(v => {
-      const ok = myPoints >= v;
+      const ok = bal >= v;
       const bg = ok ? 'linear-gradient(135deg,#f59e0b,#ef4444)' : '#e2e8f0';
       const fg = ok ? '#fff' : '#94a3b8';
-      const sub = ok ? `${fmtP(v)}P 사용` : `${fmtP(v - myPoints)}P 부족`;
+      const sub = ok ? `${fmtP(v)}P 사용` : `${fmtP(v - bal)}P 부족`;
       return `<button data-amount="${v}" class="coupon-tier" ${ok ? '' : 'disabled'} style="border:none; border-radius:12px; padding:9px 6px; text-align:center; cursor:${ok ? 'pointer' : 'default'}; background:${bg}; color:${fg}; box-shadow:${ok ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
         <div style="font-size:14px; font-weight:900;">${fmtP(v)}원 쿠폰</div>
         <div style="font-size:10px; font-weight:800; margin-top:2px;">${sub}</div>
       </button>`;
     }).join('');
     box.querySelectorAll('.coupon-tier').forEach(btn => {
-      btn.onclick = () => exchangeCoupon(Number(btn.dataset.amount));
+      btn.onclick = () => {
+        const v = Number(btn.dataset.amount);
+        // 서버가 살아 있으면 신청 즉시 접수(포인트는 서버가 차감), 아니면 예전처럼 기기 안에서만 교환
+        if (server.online) openCouponRequest(v);
+        else exchangeCoupon(v);
+      };
     });
   }
 
   function renderCouponList() {
     const box = document.getElementById('couponList');
     if (!box) return;
+    if (server.online && server.known) { renderServerRequests(box); return; }
     if (!couponLog.length) {
       box.innerHTML = '<div style="padding:16px; text-align:center; color:#94a3b8; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">아직 교환한 쿠폰이 없어요.<br>포인트를 모아 첫 쿠폰을 받아 보세요!</div>';
       return;
@@ -339,14 +576,37 @@
   }
 
   let payoutTargetIdx = -1;
+  let payoutAmount = null;      // 서버 모드에서 신청할 금액 (null이면 기기 안 쿠폰 신청)
+  let lastContact = '';
+
   function openPayout(idx) {
     const c = couponLog[idx];
     if (!c || couponStatus(c) !== 'issued') return;
     payoutTargetIdx = idx;
+    payoutAmount = null;
     document.getElementById('payoutSummary').innerHTML =
       `🎟️ <b>${fmtP(couponAmount(c))}원 쿠폰</b><br><span style="font-size:11px; font-weight:700; color:#0369a1;">코드 ${c.code}</span>`;
     const input = document.getElementById('payoutContact');
     input.value = c.contact || '';
+    const btn = document.getElementById('payoutSubmitBtn');
+    btn.textContent = '지급 신청하기';
+    btn.disabled = false;
+    document.getElementById('payoutModal').classList.add('open');
+    setTimeout(() => { try { input.focus(); } catch (_) {} }, 80);
+  }
+
+  // 서버 모드: 금액권을 고르면 연락처 모달을 염고, 신청 버튼이 request_coupon을 부른다.
+  function openCouponRequest(amount) {
+    payoutTargetIdx = -1;
+    payoutAmount = amount;
+    const bal = balance();
+    document.getElementById('payoutSummary').innerHTML =
+      `🎟️ <b>${fmtP(amount)}원 쿠폰</b> 지급 신청<br><span style="font-size:11px; font-weight:700; color:#0369a1;">보유 ${fmtP(bal)}P → 신청하면 ${fmtP(amount)}P가 차감돼요</span>`;
+    const input = document.getElementById('payoutContact');
+    input.value = lastContact;
+    const btn = document.getElementById('payoutSubmitBtn');
+    btn.textContent = '지급 신청하기';
+    btn.disabled = false;
     document.getElementById('payoutModal').classList.add('open');
     setTimeout(() => { try { input.focus(); } catch (_) {} }, 80);
   }
@@ -354,12 +614,10 @@
   function closePayout() {
     document.getElementById('payoutModal').classList.remove('open');
     payoutTargetIdx = -1;
+    payoutAmount = null;
   }
 
-  function submitPayout() {
-    const c = couponLog[payoutTargetIdx];
-    if (!c) { closePayout(); return; }
-    if (couponStatus(c) !== 'issued') { closePayout(); return; }
+  async function submitPayout() {
     const input = document.getElementById('payoutContact');
     const contact = (input.value || '').trim();
     if (!contact) {
@@ -367,6 +625,34 @@
       try { input.focus(); } catch (_) {}
       return;
     }
+
+    // ── 서버 모드: request_coupon 으로 접수 (포인트 차감도 서버가 한다)
+    if (server.online && payoutAmount) {
+      const btn = document.getElementById('payoutSubmitBtn');
+      if (btn.disabled) return;
+      lastContact = contact;
+      btn.disabled = true;
+      btn.textContent = '신청 중...';
+      try {
+        await requestCouponServer(payoutAmount, contact);
+        await refreshStatus();
+        closePayout();
+        updateWallet();
+        playPop(988, 0.14, 'sine', 0.2);
+        setTimeout(() => playPop(1318, 0.18, 'sine', 0.2), 90);
+        toast('지급 신청 완료! 정산 대기중이에요');
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = '지급 신청하기';
+        toast(couponErrText(e));
+      }
+      return;
+    }
+
+    // ── 기기 안(데모) 모드: 예전처럼 로컬 쿠폰에 신청 표시만 남긴다
+    const c = couponLog[payoutTargetIdx];
+    if (!c) { closePayout(); return; }
+    if (couponStatus(c) !== 'issued') { closePayout(); return; }
     c.status = 'pending';
     c.contact = contact;
     c.requestedAt = nowStamp();
@@ -386,22 +672,68 @@
 
 
   function updateWallet() {
+    const bal = balance();
+    const cnt = couponCount();
     const hp = document.getElementById('hudPoints');
     const hc = document.getElementById('hudCoupons');
-    if (hp) hp.textContent = fmtP(myPoints) + 'P';
-    if (hc) hc.textContent = myCoupons;
+    if (hp) hp.textContent = fmtP(bal) + 'P';
+    if (hc) hc.textContent = cnt;
     const pb = document.getElementById('myPointBadge');
-    if (pb) pb.textContent = `💰 보유 포인트: ${fmtP(myPoints)}P`;
+    if (pb) pb.textContent = `💰 보유 포인트: ${fmtP(bal)}P`;
     const cb = document.getElementById('myCouponBadge');
-    if (cb) cb.textContent = `🎟️ 쿠폰 ${myCoupons}장`;
-    const bal = document.getElementById('couponBalance');
-    if (bal) bal.textContent = `💰 ${fmtP(myPoints)}P · 🎟️ 쿠폰 ${myCoupons}장`;
+    if (cb) cb.textContent = `🎟️ 쿠폰 ${cnt}장`;
+    const b2 = document.getElementById('couponBalance');
+    if (b2) b2.textContent = `💰 ${fmtP(bal)}P · 🎟️ 쿠폰 ${cnt}장`;
     const owned = document.getElementById('couponOwned');
-    if (owned) owned.textContent = myCoupons;
+    if (owned) owned.textContent = cnt;
+    setNickLabel();
     renderCouponTiers();
     renderCouponList();
   }
   function updatePointBadge() { updateWallet(); }
+
+  function couponCount() {
+    if (server.online && server.known) {
+      return (server.requests || []).filter(r => r.status === 'pending' || r.status === 'paid').length;
+    }
+    return myCoupons;
+  }
+
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear().toString().slice(2)}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  // 서버에 접수된 내 쿠폰 신청 내역 (정산 대기중 → 지급 완료/반려)
+  function renderServerRequests(box) {
+    const list = server.requests || [];
+    if (!list.length) {
+      box.innerHTML = '<div style="padding:16px; text-align:center; color:#94a3b8; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">아직 신청한 쿠폰이 없어요.<br>포인트를 모아 금액권 쿠폰을 신청해 보세요!</div>';
+      return;
+    }
+    box.innerHTML = list.map(r => {
+      const amount = fmtP(Number(r.coupon_krw) || 0);
+      const st = String(r.status || 'pending');
+      const badge = st === 'paid'
+        ? '<span style="font-size:10px; font-weight:900; color:#15803d; background:#dcfce7; border:1px solid #86efac; border-radius:99px; padding:2px 8px;">✅ 지급 완료</span>'
+        : st === 'rejected'
+          ? '<span style="font-size:10px; font-weight:900; color:#b91c1c; background:#fee2e2; border:1px solid #fca5a5; border-radius:99px; padding:2px 8px;">❌ 반려</span>'
+          : '<span style="font-size:10px; font-weight:900; color:#0369a1; background:#e0f2fe; border:1px solid #7dd3fc; border-radius:99px; padding:2px 8px;">⏳ 정산 대기중</span>';
+      const when = fmtWhen(r.created_at);
+      return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:${st === 'pending' ? '#fffbeb' : '#f8fafc'}; border:1px solid ${st === 'pending' ? '#fcd34d' : '#e2e8f0'};">
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-weight:900; font-size:13px; color:#b45309;">🎟️ ${amount}원 쿠폰</span>${badge}
+          </div>
+          <div style="font-size:10px; color:#64748b; margin-top:2px;">신청번호 #${r.id}${when ? ' · ' + when : ''}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
 
   function exchangeCoupon(amount) {
     if (myPoints < amount) {
@@ -434,7 +766,59 @@
   document.getElementById('couponCloseBtn').onclick = () => {
     document.getElementById('couponModal').classList.remove('open');
   };
+
+  /* ── 닉네임: 최초 실행 시 정하고, 메뉴에서 바꿀 수 있다 ==================== */
+  function suggestNick() {
+    return '돌성구' + String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  function openNickModal(isFirst) {
+    document.getElementById('nickTitle').textContent = isFirst ? '👤 닉네임 정하기' : '👤 닉네임 바꾸기';
+    document.getElementById('nickDesc').textContent = isFirst
+      ? '랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있어요.'
+      : '바꾼 이름은 다음 판부터 랭킹에 반영돼요. (2~12자)';
+    const input = document.getElementById('nickInput');
+    input.value = nickname || suggestNick();
+    document.getElementById('nickErr').textContent = '';
+    document.getElementById('nickCancelBtn').style.display = isFirst ? 'none' : 'block';
+    document.getElementById('nickSaveBtn').textContent = isFirst ? '이 이름으로 시작' : '저장';
+    document.getElementById('nickModal').classList.add('open');
+    setTimeout(() => { try { input.focus(); input.select(); } catch (_) {} }, 80);
+  }
+
+  function closeNickModal() {
+    document.getElementById('nickModal').classList.remove('open');
+  }
+
+  function saveNick() {
+    const input = document.getElementById('nickInput');
+    const v = (input.value || '').replace(/\s+/g, ' ').trim();
+    const err = document.getElementById('nickErr');
+    if (v.length < 2) { err.textContent = '닉네임은 2자 이상으로 정해 주세요'; return; }
+    if (v.length > 12) { err.textContent = '닉네임은 12자까지 쓸 수 있어요'; return; }
+    err.textContent = '';
+    nickname = v;
+    localStorage.setItem('dolseonggu_nick', nickname);
+    setNickLabel();
+    closeNickModal();
+    playPop(988, 0.14, 'sine', 0.2);
+    toast(`닉네임: ${nickname}`);
+    updateWallet();
+  }
+
+  document.getElementById('nickEditBtn').onclick = () => openNickModal(false);
+  document.getElementById('nickSaveBtn').onclick = saveNick;
+  document.getElementById('nickCancelBtn').onclick = closeNickModal;
+  document.getElementById('nickInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveNick(); });
+
   updateWallet();
+  setNickLabel();
+  document.getElementById('rankNote').textContent = POINT_RULES.rankFootnote();
+  const dline = document.getElementById('deviceLine');
+  if (dline) dline.textContent = '기기 번호 ' + String(deviceId).replace(/-/g, '').slice(0, 8).toUpperCase();
+  if (!nickname) openNickModal(true);
+  // 실행하자마자 서버 지갑/신청 내역을 맞춘다 (실패하면 조용히 로컬 값 유지).
+  if (apiReady()) refreshStatus().then(() => updateWallet());
 
   const RIVALS = [
     { name: '벽돌장인', score: 42000 }, { name: '강남불주먹', score: 36500 },
@@ -459,15 +843,75 @@
   function getLiveRanking(curScore) {
     const myScore = Math.max(curScore, bestScore);
     const list = RIVALS.map(r => ({ ...r, me: false }));
-    list.push({ name: '나 (김완수)', score: curScore > 0 ? curScore : myScore, me: true });
+    list.push({ name: nickname ? `${nickname} (나)` : '나', score: curScore > 0 ? curScore : myScore, me: true });
     list.sort((a, b) => b.score - a.score);
     const rank = list.findIndex(x => x.me) + 1;
     return { list, rank, prize: getPrize(rank) };
   }
 
-  function renderRankModal() {
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // 판이 끝났을 때(게임 오버·100단계 완주): 결과를 먼저 띄우고 서버에 기록을 제출한다.
+  function finishRun(title, btnText, congrats) {
+    const score = st.score;
+    const stage = st.stage;
+    top5.push({ score, stage });
+    top5.sort((a, b) => b.score - a.score);
+    top5 = top5.slice(0, 5);
+    localStorage.setItem('brick_breaker_top5', JSON.stringify(top5));
+    renderTop5();
+
+    const { rank: localRank, prize: localPrize } = getLiveRanking(score);
+    const localDesc = `${congrats ? '축하합니다! ' : ''}최종 ${score.toLocaleString()}점 · ${localRank}위 (${localPrize > 0 ? `+${localPrize}P 적립!` : '순위권 밖'})`;
+
+    document.getElementById('menuTitle').textContent = title;
+    document.getElementById('startBtn').textContent = btnText;
+    const desc = document.getElementById('menuDesc');
+    document.getElementById('menuModal').classList.add('open');
+
+    if (!apiReady()) {
+      addLocalPrize(localPrize);
+      desc.textContent = localDesc;
+      updateWallet();
+      return;
+    }
+
+    desc.textContent = `최종 ${score.toLocaleString()}점 · 서버에 기록하는 중...`;
+    updateWallet();
+    submitRun(score, stage).then(r => {
+      if (!r) {
+        // 서버가 안 되면 조용히 로컬 계산으로 넘어가고 작게 '오프라인'만 남긴다
+        addLocalPrize(localPrize);
+        desc.textContent = `${localDesc} · 오프라인`;
+        updateWallet();
+        return;
+      }
+      const rk = Number(r.rank) || 0;
+      const aw = Number(r.awarded) || 0;
+      const tail = aw > 0 ? POINT_RULES.awardTail(aw) : POINT_RULES.zeroAwardTail(r.players);
+      desc.innerHTML = (congrats ? '100스테이지 완전 정복! ' : '') +
+        `최종 ${score.toLocaleString()}점 · 현재 <b>${rk}등</b>` + tail;
+      if (aw > 0) {
+        playPop(1046, 0.14, 'sine', 0.2);
+        setTimeout(() => playPop(1318, 0.18, 'sine', 0.2), 100);
+      }
+      if (rk > 0) document.getElementById('hudRank').textContent = `${rk}위`;
+      updateWallet();
+    });
+  }
+
+  function addLocalPrize(p) {
+    if (p > 0) {
+      myPoints += p;
+      localStorage.setItem('dolseonggu_points', String(myPoints));
+    }
+  }
+
+  function renderRankModalLocal() {
     const cur = st ? st.score : bestScore;
-    const { list, rank, prize } = getLiveRanking(cur);
+    const { list, rank } = getLiveRanking(cur);
     const el = document.getElementById('rankList');
     el.innerHTML = list.slice(0, 20).map((item, idx) => {
       const r = idx + 1;
@@ -475,10 +919,37 @@
       const bg = item.me ? 'background:#e0f2fe; border:1.5px solid #0284c7;' : 'background:#f8fafc; border:1px solid #e2e8f0;';
       const badge = r <= 5 ? '🥇' : r <= 10 ? '🥈' : '🥉';
       return `<div style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border-radius:9px; ${bg}">
-        <div><b>${badge} ${r}위</b> ${item.name}</div>
+        <div><b>${badge} ${r}위</b> ${esc(item.name)}</div>
         <div><b>${item.score.toLocaleString()}점</b> <span style="color:#ea580c; font-weight:800;">(${p}P)</span></div>
       </div>`;
     }).join('') + (rank > 20 ? `<div style="padding:7px 10px; border-radius:9px; background:#fff7ed; border:1px solid #fdba74; font-weight:700;">현재 내 순위: ${rank}위 (${cur.toLocaleString()}점 · 0P)</div>` : '');
+  }
+
+  // 랭킹 모달: 서버가 살아 있으면 진짜 TOP 20, 아니면 예전 데모 랭킹
+  async function renderRankModal() {
+    const el = document.getElementById('rankList');
+    if (!el) return;
+    if (!apiReady()) { renderRankModalLocal(); return; }
+    el.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; font-weight:700;">랭킹 불러오는 중...</div>';
+    const rows = await loadLeaderboard();
+    if (!document.getElementById('rankModal').classList.contains('open')) return;
+    if (rows === null) { renderRankModalLocal(); toast('서버에 연결하지 못했어요 · 데모 랭킹'); return; }
+    if (!rows.length) {
+      el.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; line-height:1.6;">아직 서버에 기록이 없어요.<br>첫 판을 플레이해서 1등을 차지해 보세요! 🥇</div>';
+      return;
+    }
+    el.innerHTML = rows.map(row => {
+      const rk = Number(row.rank) || 0;
+      const sc = Number(row.best_score) || 0;
+      const p = getPrize(rk);
+      const mine = !!nickname && String(row.nickname) === nickname;
+      const bg = mine ? 'background:#e0f2fe; border:1.5px solid #0284c7;' : 'background:#f8fafc; border:1px solid #e2e8f0;';
+      const badge = rk <= 5 ? '🥇' : rk <= 10 ? '🥈' : '🥉';
+      return `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:9px; ${bg}">
+        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><b>${badge} ${rk}위</b> ${esc(row.nickname || '플레이어')}${mine ? ' <span style="font-size:10px; font-weight:900; color:#0284c7;">나</span>' : ''}</div>
+        <div style="white-space:nowrap;"><b>${sc.toLocaleString()}점</b> <span style="color:#ea580c; font-weight:800;">(${p}P)</span></div>
+      </div>`;
+    }).join('');
   }
 
   let wasRunningBeforeRank = false;
@@ -1061,21 +1532,7 @@
       if (st.lives <= 0) {
         stopLoop();
         stopBgm();
-        const { rank: fRank, prize: earnedP } = getLiveRanking(st.score);
-        if (earnedP > 0) {
-          myPoints += earnedP;
-          localStorage.setItem('dolseonggu_points', myPoints);
-          updatePointBadge();
-        }
-        top5.push({ score: st.score, stage: st.stage });
-        top5.sort((a, b) => b.score - a.score);
-        top5 = top5.slice(0, 5);
-        localStorage.setItem('brick_breaker_top5', JSON.stringify(top5));
-        renderTop5();
-        document.getElementById('menuTitle').textContent = '💥 게임 오버';
-        document.getElementById('menuDesc').textContent = `최종 ${st.score.toLocaleString()}점 · ${fRank}위 (${earnedP > 0 ? `+${earnedP}P 적립!` : '순위권 밖'})`;
-        document.getElementById('startBtn').textContent = '다시 도전하기';
-        document.getElementById('menuModal').classList.add('open');
+        finishRun('💥 게임 오버', '다시 도전하기');
         return;
       }
       resetBallOnPaddle();
@@ -1147,15 +1604,7 @@
       if (st.stage >= 100) {
         stopLoop();
         stopBgm();
-        top5.push({ score: st.score, stage: 100 });
-        top5.sort((a, b) => b.score - a.score);
-        top5 = top5.slice(0, 5);
-        localStorage.setItem('brick_breaker_top5', JSON.stringify(top5));
-        renderTop5();
-        document.getElementById('menuTitle').textContent = '🏆 100단계 완전 정복!';
-        document.getElementById('menuDesc').textContent = `축하합니다! 100스테이지를 모두 클리어했어요! (${st.score.toLocaleString()}점)`;
-        document.getElementById('startBtn').textContent = '처음부터 다시';
-        document.getElementById('menuModal').classList.add('open');
+        finishRun('🏆 100단계 완전 정복!', '처음부터 다시', true);
         return;
       }
       const clearedStage = st.stage;
@@ -1212,7 +1661,11 @@
     document.getElementById('hudStage').textContent = `${st.stage}/100`;
     document.getElementById('hudScore').textContent = st.score;
     const { rank, prize } = getLiveRanking(st.score);
-    document.getElementById('hudRank').textContent = `${rank}위${prize ? `·${prize}P` : ''}`;
+    if (server.online && server.rank) {
+      document.getElementById('hudRank').textContent = `${server.rank}위`;
+    } else {
+      document.getElementById('hudRank').textContent = `${rank}위${prize ? `·${prize}P` : ''}`;
+    }
     if (prize > 0 && rank < prevRankTier && st.score > 0) {
       if ((prevRankTier > 20 && rank <= 20) || (prevRankTier > 10 && rank <= 10) || (prevRankTier > 5 && rank <= 5)) {
         st.popups.push({ x: W/2, y: H*0.42, txt: `🎉 ${rank}위 진입! (${prize}P 구간)`, col: '#ea580c', t: 1.3 });
