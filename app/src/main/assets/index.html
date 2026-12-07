@@ -157,12 +157,14 @@
 <div class="overlay" id="couponModal" style="z-index:26;">
   <div class="modal" style="max-width:380px; text-align:left; border-color:#f59e0b;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <h2 style="margin:0; font-size:18px;">🎟️ 내 쿠폰함</h2>
+      <h2 style="margin:0; font-size:18px;">🎟️ 쿠폰함 · 포인트 교환</h2>
       <button id="couponCloseBtn" style="border:none; background:#f1f5f9; border-radius:8px; padding:4px 10px; font-weight:800; cursor:pointer;">닫기</button>
     </div>
-    <div id="couponBalance" style="font-size:12px; font-weight:800; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:8px 10px; margin-bottom:10px;">💰 0P · 🎟️ 쿠폰 0장 · 교환 단위 1,000P → 1장</div>
-    <div id="couponList" style="max-height:250px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
-    <button id="exchangeBtn2" class="btn-play" style="margin-top:12px; background:linear-gradient(135deg,#f59e0b,#ef4444); box-shadow:0 6px 20px rgba(245,158,11,0.35);">🎟️ 1,000P → 쿠폰 1장 교환</button>
+    <div id="couponBalance" style="font-size:12px; font-weight:800; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:8px 10px; margin-bottom:10px;">💰 0P · 🎟️ 쿠폰 0장</div>
+    <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">💳 원하는 금액권으로 교환하기</div>
+    <div id="couponTiers" style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px;"></div>
+    <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 쿠폰 <span id="couponOwned">0</span>장</div>
+    <div id="couponList" style="max-height:210px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
     <div style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">발급된 쿠폰은 이 기기에 저장됩니다.</div>
   </div>
 </div>
@@ -176,7 +178,7 @@
     </div>
     <div style="font-size:11px; color:#64748b; margin-bottom:10px;">
       1~5등 <b>500P</b> · 6~10등 <b>300P</b> · 11~20등 <b>100P</b> (게임 포인트)<br>
-      <span style="color:#b45309; font-weight:800;">모은 포인트는 쿠폰으로 교환할 수 있어요 🎟️ (1,000P = 쿠폰 1장)</span>
+      <span style="color:#b45309; font-weight:800;">모은 포인트는 금액권 쿠폰으로 교환할 수 있어요 🎟️ (1,000P·3,000P·5,000P·10,000P)</span>
     </div>
     <div id="rankList" style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; font-size:12px;"></div>
   </div>
@@ -205,7 +207,7 @@
   let bestScore = Number(localStorage.getItem('brick_breaker_best') || 0);
   let myPoints = Number(localStorage.getItem('dolseonggu_points') || 0);
   let top5 = JSON.parse(localStorage.getItem('brick_breaker_top5') || '[]');
-  const COUPON_UNIT = 1000;                       // 1,000P -> 쿠폰 1장
+  const COUPON_TIERS = [1000, 3000, 5000, 10000];   // 교환 가능한 금액권(원) 목록
   let myCoupons = Number(localStorage.getItem('dolseonggu_coupons') || 0);
   let couponLog = JSON.parse(localStorage.getItem('dolseonggu_coupon_log') || '[]');
   if (!Array.isArray(couponLog)) couponLog = [];
@@ -225,6 +227,26 @@
     el._t = setTimeout(() => { el.style.opacity = '0'; }, 1900);
   }
 
+  function couponAmount(c) { return Number(c && c.amount) || COUPON_TIERS[0]; }
+
+  function renderCouponTiers() {
+    const box = document.getElementById('couponTiers');
+    if (!box) return;
+    box.innerHTML = COUPON_TIERS.map(v => {
+      const ok = myPoints >= v;
+      const bg = ok ? 'linear-gradient(135deg,#f59e0b,#ef4444)' : '#e2e8f0';
+      const fg = ok ? '#fff' : '#94a3b8';
+      const sub = ok ? `${fmtP(v)}P 사용` : `${fmtP(v - myPoints)}P 부족`;
+      return `<button data-amount="${v}" class="coupon-tier" ${ok ? '' : 'disabled'} style="border:none; border-radius:12px; padding:9px 6px; text-align:center; cursor:${ok ? 'pointer' : 'default'}; background:${bg}; color:${fg}; box-shadow:${ok ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
+        <div style="font-size:14px; font-weight:900;">${fmtP(v)}원 쿠폰</div>
+        <div style="font-size:10px; font-weight:800; margin-top:2px;">${sub}</div>
+      </button>`;
+    }).join('');
+    box.querySelectorAll('.coupon-tier').forEach(btn => {
+      btn.onclick = () => exchangeCoupon(Number(btn.dataset.amount));
+    });
+  }
+
   function renderCouponList() {
     const box = document.getElementById('couponList');
     if (!box) return;
@@ -235,7 +257,8 @@
     box.innerHTML = couponLog.map((c, i) => `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:${c.used ? '#f8fafc' : '#fffbeb'}; border:1px solid ${c.used ? '#e2e8f0' : '#fcd34d'};">
         <div>
-          <div style="font-weight:900; color:${c.used ? '#94a3b8' : '#b45309'}; letter-spacing:0.4px;">🎟️ ${c.code}</div>
+          <div style="font-weight:900; font-size:13px; color:${c.used ? '#94a3b8' : '#b45309'};">🎟️ ${fmtP(couponAmount(c))}원 쿠폰</div>
+          <div style="font-size:10px; color:#64748b; letter-spacing:0.3px;">코드 ${c.code}</div>
           <div style="font-size:10px; color:#94a3b8;">${c.at} 발급 · ${c.used ? '사용 완료' : '사용 가능'}</div>
         </div>
         <button data-idx="${i}" class="coupon-use" ${c.used ? 'disabled' : ''} style="border:none; border-radius:8px; padding:6px 10px; font-size:11px; font-weight:900; background:${c.used ? '#e2e8f0' : '#0ea5e9'}; color:${c.used ? '#94a3b8' : '#fff'}; cursor:${c.used ? 'default' : 'pointer'};">${c.used ? '사용됨' : '사용'}</button>
@@ -262,37 +285,42 @@
     const cb = document.getElementById('myCouponBadge');
     if (cb) cb.textContent = `🎟️ 쿠폰 ${myCoupons}장`;
     const bal = document.getElementById('couponBalance');
-    if (bal) bal.textContent = `💰 ${fmtP(myPoints)}P · 🎟️ 쿠폰 ${myCoupons}장 · 교환 단위 1,000P → 1장`;
+    if (bal) bal.textContent = `💰 ${fmtP(myPoints)}P · 🎟️ 쿠폰 ${myCoupons}장`;
+    const owned = document.getElementById('couponOwned');
+    if (owned) owned.textContent = myCoupons;
+    renderCouponTiers();
     renderCouponList();
   }
   function updatePointBadge() { updateWallet(); }
 
-  function exchangeCoupons() {
-    if (myPoints < COUPON_UNIT) {
-      toast(`포인트가 ${fmtP(COUPON_UNIT - myPoints)}P 부족해요`);
+  function exchangeCoupon(amount) {
+    if (myPoints < amount) {
+      toast(`포인트가 ${fmtP(amount - myPoints)}P 부족해요`);
       return;
     }
-    myPoints -= COUPON_UNIT;
+    myPoints -= amount;
     myCoupons += 1;
     const now = new Date();
     const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const seq = String(couponLog.length + 1).padStart(4, '0');
-    couponLog.unshift({ code: `DSG-${iso.replace(/-/g, '')}-${seq}`, at: iso, used: false });
+    couponLog.unshift({ code: `DSG-${iso.replace(/-/g, '')}-${seq}`, at: iso, used: false, amount });
     localStorage.setItem('dolseonggu_points', myPoints);
     localStorage.setItem('dolseonggu_coupons', myCoupons);
     localStorage.setItem('dolseonggu_coupon_log', JSON.stringify(couponLog));
     updateWallet();
     playPop(1046, 0.16, 'sine', 0.2);
     setTimeout(() => playPop(1318, 0.18, 'sine', 0.2), 90);
-    toast('🎟️ 쿠폰 1장으로 교환했어요!');
+    toast(`🎟️ ${fmtP(amount)}원 쿠폰으로 교환했어요!`);
   }
 
-  document.getElementById('exchangeBtn').onclick = exchangeCoupons;
-  document.getElementById('exchangeBtn2').onclick = exchangeCoupons;
-  document.getElementById('couponBoxBtn').onclick = () => {
+  function openCouponBox() {
+    renderCouponTiers();
     renderCouponList();
     document.getElementById('couponModal').classList.add('open');
-  };
+  }
+
+  document.getElementById('exchangeBtn').onclick = openCouponBox;
+  document.getElementById('couponBoxBtn').onclick = openCouponBox;
   document.getElementById('couponCloseBtn').onclick = () => {
     document.getElementById('couponModal').classList.remove('open');
   };
@@ -359,10 +387,40 @@
     }
   };
 
+  function resumeAfterAd() {
+    running = true;
+    startBgm();
+    lastT = performance.now();
+    requestAnimationFrame(loop);
+  }
+
   function showStageAd() {
     running = false;
     stopBgm();
     const modal = document.getElementById('adModal');
+    const bridge = window.AndroidAds;
+    // 안드로이드 앱: 실제 AdMob 전면 광고를 띄우고, 닫힘 콜백으로 게임을 이어간다.
+    if (bridge && typeof bridge.showInterstitial === 'function') {
+      let finished = false;
+      let safety = null;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (safety) clearTimeout(safety);
+        window.onAdShown = null;
+        window.onAdClosed = null;
+        modal.classList.remove('open');
+        resumeAfterAd();
+      };
+      // 광고가 실제로 떴다면 안전 타임아웃은 끈다 (영상형 광고가 길어도 게임이 먼저 재개되지 않도록).
+      window.onAdShown = () => { if (safety) { clearTimeout(safety); safety = null; } };
+      window.onAdClosed = finish;
+      // 광고가 뜨지 못했을 때 게임이 멈춰 있지 않도록 8초 뒤 자동 재개
+      safety = setTimeout(finish, 8000);
+      try { bridge.showInterstitial(); } catch (e) { finish(); }
+      return;
+    }
+    // 웹 · 미니앱 환경: 데모 광고 모달
     const btn = document.getElementById('adCloseBtn');
     modal.classList.add('open');
     let sec = 5;
@@ -385,10 +443,7 @@
       if (btn.disabled) return;
       clearInterval(t);
       modal.classList.remove('open');
-      running = true;
-      startBgm();
-      lastT = performance.now();
-      requestAnimationFrame(loop);
+      resumeAfterAd();
     };
   }
 

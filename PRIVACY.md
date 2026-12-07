@@ -5,14 +5,16 @@
 본 개인정보처리방침은 안드로이드 앱 **돌성구**(패키지명 `com.kimwansu.dolseonggu`, 이하 "앱")에 적용됩니다.
 앱은 개발자 **김완수**가 제공하며, 이용자의 개인정보를 소중히 다룹니다.
 
+앱은 **Google AdMob** 광고를 표시하며, 이 과정에서 Google 및 그 파트너가 광고 제공을 위해 일부 기기 정보를 처리합니다(아래 3항).
+
 ---
 
-## 1. 수집하는 개인정보
+## 1. 개발자가 직접 수집하는 개인정보
 
-**앱은 개인정보를 수집하지 않습니다.**
+**개발자는 개인정보를 직접 수집하지 않습니다.**
 
 - 회원가입, 로그인, 이름·전화번호·이메일·주소 등의 입력 절차가 없습니다.
-- 앱은 이용자의 개인정보를 **어떤 서버로도 전송하지 않습니다.** 앱에는 자체 서버가 없습니다.
+- 앱에는 개발자의 자체 서버가 없으며, 게임 기록을 개발자에게 전송하지 않습니다.
 - 위치, 연락처, 사진, 카메라, 마이크 등 기기의 개인정보에 접근하지 않습니다.
 
 ## 2. 기기 안에만 저장되는 정보
@@ -22,44 +24,69 @@
 | 항목 | 내용 | 저장 위치 |
 |---|---|---|
 | 게임 포인트 | 랭킹 보상으로 적립된 포인트(P) | 기기 내부 |
-| 쿠폰 | 포인트로 교환한 쿠폰 번호·발급일·사용 여부 | 기기 내부 |
+| 쿠폰 | 포인트로 교환한 금액권 쿠폰의 종류(1,000원·3,000원·5,000원·10,000원), 쿠폰 번호, 발급일, 사용 여부 | 기기 내부 |
 | 최고 점수 / 명예의 전당 | 최고 점수와 TOP 5 기록 | 기기 내부 |
 | 설정 | 음소거 여부 등 간단한 설정값 | 기기 내부 |
 
 - 위 정보는 **기기 밖으로 전송되지 않으며**, 개발자나 제3자가 열람할 수 없습니다.
 - 앱을 삭제하거나 기기 설정에서 앱 데이터를 삭제하면 위 정보도 함께 삭제됩니다.
 
-## 3. 광고
+## 3. 광고 (Google AdMob)
 
-- 앱에 표시되는 광고 화면은 **게임 흐름을 위한 데모 광고 화면**이며, 외부 광고 SDK를 탑재하지 않습니다.
-- 따라서 광고 식별자(ADID), 쿠키, 이용 기록 등을 수집하거나 광고 사업자에게 제공하지 않습니다.
-- 향후 실제 광고(외부 광고 네트워크)를 도입하는 경우, 이 방침을 먼저 개정하여 수집 항목과 제3자 제공 내용을 공개합니다.
+앱은 5스테이지를 클리어할 때마다 **Google AdMob 전면 광고**를 표시합니다.
+광고는 Google LLC(및 그 광고 파트너)가 제공하며, 광고를 불러오고 표시하는 과정에서 다음 정보가 자동으로 수집·처리될 수 있습니다.
+
+| 구분 | 수집될 수 있는 정보 | 목적 |
+|---|---|---|
+| 기기·광고 식별자 | 광고 ID(Android Advertising ID), 앱 세트 ID(App Set ID) | 광고 게재, 빈도 제한, 관심 기반 광고 |
+| 네트워크 정보 | IP 주소, 통신사·네트워크 유형 | 광고 전송, 대략적 지역 파악, 부정 클릭 방지 |
+| 기기 정보 | 기기 모델, 운영체제 버전, 화면 크기, 언어·국가 설정 | 광고 형식 최적화 |
+| 광고 이용 기록 | 광고 노출·클릭·시청 완료 여부, 앱 실행·이용 관련 이벤트 | 광고 성과 측정, 정산 |
+| 진단 정보 | SDK 오류·성능 관련 로그 | 서비스 안정성 개선 |
+
+- 위 정보는 Google 이 자사의 개인정보처리방침에 따라 처리하며, 일부 정보는 **국외(미국 등)로 이전**될 수 있습니다.
+- Google 의 개인정보 처리 방식: https://policies.google.com/privacy
+- Google 광고 파트너 서비스에서의 정보 이용: https://policies.google.com/technologies/partner-sites
+- **맞춤 광고 거부·광고 ID 재설정**: 기기 설정 → Google → 광고 에서 광고 ID를 삭제하거나 맞춤 광고를 끌 수 있습니다(https://adssettings.google.com). 이 경우에도 앱은 정상 동작하며, 맞춤형이 아닌 일반 광고가 표시됩니다.
+- 개발자는 AdMob 을 통해 개별 이용자를 식별할 수 있는 정보를 제공받지 않으며, 광고 수익 정산을 위해 Google 이 제공하는 **집계된 통계**만 확인합니다.
+- 앱은 만 14세 미만 아동을 대상으로 하지 않으며, 아동 대상 앱으로 설정하지 않았습니다(아래 6항).
 
 ## 4. 앱이 요청하는 권한
 
-- `VIBRATE` (진동): 공이 벽돌에 부딪힐 때의 진동 피드백에만 사용합니다.
-- 그 밖의 권한(인터넷, 위치, 저장공간, 연락처 등)은 요청하지 않습니다.
+| 권한 | 사용 목적 |
+|---|---|
+| `VIBRATE` (진동) | 공이 벽돌에 부딪힐 때의 진동 피드백 |
+| `INTERNET` (인터넷) | Google AdMob 광고 요청·수신 |
+| `ACCESS_NETWORK_STATE` | 광고 요청 시 네트워크 연결 상태 확인 (Google Mobile Ads SDK) |
+| `com.google.android.gms.permission.AD_ID` | 광고 ID 사용 (Android 13 이상) |
+| `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_TOPICS` | Android Privacy Sandbox 광고 API 사용 (Google Mobile Ads SDK) |
+
+- 위치, 저장공간, 연락처, 사진, 카메라, 마이크 권한은 요청하지 않습니다.
 
 ## 5. 제3자 제공 및 처리위탁
 
-- 앱은 이용자의 개인정보를 제3자에게 **제공하지 않습니다.**
-- 개인정보 처리를 외부 업체에 **위탁하지 않습니다.**
-- 국외로 이전되는 개인정보가 없습니다.
+- 개발자는 이용자의 개인정보를 제3자에게 판매하거나 제공하지 않습니다.
+- 다만 광고 게재를 위해 **Google LLC(Google AdMob)** 가 위 3항의 정보를 자사의 정책에 따라 수집·처리합니다. 이는 광고 SDK를 통한 자동 처리이며, 개발자가 별도로 정보를 전달하는 것이 아닙니다.
+- 그 밖의 개인정보 처리위탁은 없습니다.
 
 ## 6. 아동의 개인정보
 
-- 앱은 만 14세 미만 아동을 포함한 **어떤 이용자의 개인정보도 수집하지 않습니다.**
-- 보호자께서는 앱이 개인정보를 수집한다고 의심되는 상황을 발견하면 아래 문의처로 알려 주시기 바랍니다.
+- 앱은 만 14세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 알면서 수집하지 않습니다.
+- 앱은 Google Play의 아동 대상 앱 정책에 따라 아동 대상으로 신고되지 않았고, AdMob 에서도 아동 대상·만 14세 미만 이용자 대상 광고 요청으로 설정하지 않았습니다.
+- 보호자께서 앱이 아동의 정보를 처리한다고 판단되는 상황을 발견하면 아래 문의처로 알려 주시기 바랍니다.
 
 ## 7. 이용자의 권리와 데이터 삭제
 
-- 앱은 개인정보를 보관하지 않으므로, 열람·정정·삭제를 요청할 별도의 개인정보가 없습니다.
+- 개발자는 이용자의 개인정보를 보관하지 않으므로, 개발자에게 요청할 열람·정정·삭제 대상 정보가 없습니다.
 - 기기에 저장된 게임 기록(포인트·쿠폰·점수)은 **앱 삭제** 또는 **기기 설정 → 애플리케이션 → 돌성구 → 저장공간 → 데이터 삭제**로 언제든 직접 삭제할 수 있습니다.
+- 광고 ID와 맞춤 광고 설정은 **기기 설정 → Google → 광고**에서 직접 관리할 수 있습니다.
+- 광고 관련 정보 처리에 대한 문의는 Google 개인정보처리방침의 문의 절차를 이용하실 수 있습니다.
 
 ## 8. 방침의 변경
 
 - 이 방침이 변경되는 경우, 변경 내용과 시행일을 이 문서에 게시합니다.
 - 수집 항목이 늘어나는 등 중요한 변경이 있을 때에는 앱 업데이트 공지 또는 스토어 등록정보를 통해 알립니다.
+- 개정 이력: 2026-12-07 Google AdMob 광고 도입(광고 ID·인터넷 권한, 제3자 광고 처리 내용) 반영.
 
 ## 9. 문의처
 
@@ -73,12 +100,14 @@
 
 **Privacy Policy for the Android game "돌성구" (com.kimwansu.dolseonggu)** — Effective date: December 7, 2026.
 
-- **No personal data is collected.** The app has no sign-up, no account, and no server; nothing is transmitted off the device.
-- Game progress (points, coupons, high score, top-5 records, sound setting) is stored **only in local storage on the user's device** and is deleted when the app or its data is removed.
-- The in-app advertisement screen is a **demo placeholder**; no advertising SDK is integrated, and no advertising ID, cookie, or usage data is collected or shared.
-- The only permission requested is `VIBRATE`, used solely for haptic feedback when the ball hits a brick.
-- No data is shared with or processed by third parties, and no data is transferred internationally.
-- The app does not knowingly collect personal information from children under 14.
-- Users can delete all locally stored game data at any time by uninstalling the app or clearing its app data in device settings.
+- **The developer does not collect personal data directly.** The app has no sign-up, no account, and no developer server.
+- Game progress (points, coupons, high score, top-5 records, sound setting) is stored **only in local storage on the user's device** and is deleted when the app or its app data is removed.
+- The app shows **Google AdMob interstitial ads every 5 stages**. To serve ads, Google LLC and its ad partners may automatically collect and process the **advertising ID (AD_ID), App Set ID, IP address, approximate location derived from IP, device information (model, OS version, screen size, language), ad impression/click events, and diagnostic logs**, and may transfer this data internationally (e.g., to the United States).
+- Google's handling of this data: https://policies.google.com/privacy and https://policies.google.com/technologies/partner-sites
+- Users can opt out of personalized advertising or reset/delete the advertising ID in **Settings → Google → Ads** (https://adssettings.google.com). The app still works normally, showing non-personalized ads.
+- Permissions: `VIBRATE` (haptics), `INTERNET` and `ACCESS_NETWORK_STATE` (ads), `com.google.android.gms.permission.AD_ID` (advertising ID), and the Android Privacy Sandbox ad permissions (`ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_TOPICS`). No location, storage, contacts, camera, or microphone permissions are requested.
+- The developer does not sell or share personal data; only Google's automatic processing through the ad SDK takes place.
+- The app is not directed to children under 14 and is not configured as a child-directed app for AdMob.
+- The developer holds no personal data to access, correct, or delete; device-stored game data can be deleted at any time by uninstalling the app or clearing its data.
 - Changes to this policy will be posted in this document with an effective date.
 - Contact: GitHub issues — https://github.com/rlvkfvk1234-lang/rlvkfvk1234/issues
