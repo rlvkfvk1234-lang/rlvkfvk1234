@@ -42,7 +42,7 @@ public class MainActivity extends AppCompatActivity {
         s.setMediaPlaybackRequiresUserGesture(false);
         webView.setWebViewClient(new WebViewClient());
         // 게임(HTML)에서 window.AndroidAds.showInterstitial() 로 전면 광고를 요청한다.
-        webView.addJavascriptInterface(new AndroidAds(), "AndroidAds");
+        webView.addJavascriptInterface(new AndroidAds(this), "AndroidAds");
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
 
@@ -99,19 +99,25 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    /** 게임(JavaScript)에서 호출하는 다리. */
-    private class AndroidAds {
+    /** 게임(JavaScript)에서 호출하는 다리. JS 브리지는 public 클래스·public 메서드만 안전하게 호출된다. */
+    public static class AndroidAds {
+        private final MainActivity activity;
+
+        AndroidAds(MainActivity activity) {
+            this.activity = activity;
+        }
+
         @JavascriptInterface
         public void showInterstitial() {
-            runOnUiThread(() -> {
-                InterstitialAd ad = interstitialAd;
+            activity.runOnUiThread(() -> {
+                InterstitialAd ad = activity.interstitialAd;
                 if (ad == null) {
                     // 아직 광고가 준비되지 않았으면 게임이 멈추지 않도록 바로 닫힘 콜백을 주고 다시 로드한다.
-                    notifyWeb("onAdClosed");
-                    loadInterstitial();
+                    activity.notifyWeb("onAdClosed");
+                    activity.loadInterstitial();
                     return;
                 }
-                ad.show(MainActivity.this);
+                ad.show(activity);
             });
         }
     }
