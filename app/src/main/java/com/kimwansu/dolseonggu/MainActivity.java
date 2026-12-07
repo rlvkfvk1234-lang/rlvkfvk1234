@@ -86,17 +86,33 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onAdDismissedFullScreenContent() {
                 interstitialAd = null;
+                // 광고가 덮고 있던 동안 WebView 렌더링/타이머가 멈춰 있을 수 있으니 먼저 깨우고,
+                // 게임에 닫힘을 알린다. (한 번 유실돼도 게임이 멈추지 않게 한 번 더 보낸다)
+                resumeWebContent();
                 notifyWeb("onAdClosed");
+                handler.postDelayed(() -> notifyWeb("onAdClosed"), 400);
                 loadInterstitial();
             }
 
             @Override
             public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
                 interstitialAd = null;
+                resumeWebContent();
                 notifyWeb("onAdClosed");
+                handler.postDelayed(() -> notifyWeb("onAdClosed"), 400);
                 loadInterstitial();
             }
         });
+    }
+
+    /** 광고가 닫힌 뒤 WebView 를 다시 살린다 (일부 기기에서 광고 후 화면이 멈춘 채 남는 문제 방지). */
+    private void resumeWebContent() {
+        if (webView == null) return;
+        try {
+            webView.onResume();
+            webView.resumeTimers();
+        } catch (Exception ignored) {
+        }
     }
 
     /** 게임(JavaScript)에서 호출하는 다리. JS 브리지는 public 클래스·public 메서드만 안전하게 호출된다. */
@@ -117,7 +133,14 @@ public class MainActivity extends AppCompatActivity {
                     activity.loadInterstitial();
                     return;
                 }
-                ad.show(activity);
+                try {
+                    ad.show(activity);
+                } catch (Exception e) {
+                    // 광고 표시가 실패해도 게임이 기다리지 않도록 즉시 닫힘을 알린다.
+                    activity.interstitialAd = null;
+                    activity.notifyWeb("onAdClosed");
+                    activity.loadInterstitial();
+                }
             });
         }
     }
@@ -130,6 +153,18 @@ public class MainActivity extends AppCompatActivity {
             webView.evaluateJavascript(
                     "(window." + functionName + " && window." + functionName + "());", null);
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumeWebContent();
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        super.onPause();
     }
 
     @Override

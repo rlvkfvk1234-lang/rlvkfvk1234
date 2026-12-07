@@ -78,6 +78,26 @@
     box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
   }
   .btn-play:active { transform: scale(0.97); }
+  /* 광고 모달 오른쪽 위 닫기 버튼 */
+  .ad-close-x {
+    position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
+    border: none; border-radius: 50%; background: #e2e8f0; color: #94a3b8;
+    font-size: 17px; font-weight: 900; line-height: 1; cursor: not-allowed;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 3; transition: background 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
+  }
+  .ad-close-x.ready {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(14, 165, 233, 0.45);
+  }
+  .ad-close-x.ready:active { transform: scale(0.92); }
+  .ad-close-x.nudge { animation: adNudge 0.32s ease; }
+  @keyframes adNudge {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-2px); }
+  }
   .diff-row {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
     margin-bottom: 14px;
@@ -149,7 +169,9 @@
       <div style="font-weight:900; font-size:16px; color:#78350f;">잠깐! 시원한 커피 한 잔 어때요?</div>
       <div style="font-size:12px; color:#92400e; margin-top:4px;">5판(5스테이지)마다 나오는 광고 데모 화면이에요</div>
     </div>
-    <button class="btn-play" id="adCloseBtn" disabled style="background:#cbd5e1; color:#475569; box-shadow:none; cursor:not-allowed;">5초 후 닫기 가능...</button>
+    <button class="btn-play" id="adCloseBtn" type="button" disabled style="background:#cbd5e1; color:#475569; box-shadow:none; cursor:not-allowed;">3초 후 닫기 가능...</button>
+    <div id="adHint" style="margin-top:9px; font-size:11px; font-weight:800; color:#b45309; line-height:1.4;">광고를 본 뒤 <b>오른쪽 위 ✕</b> 또는 아래 버튼으로 닫으면 바로 이어서 플레이돼요</div>
+    <button class="ad-close-x" id="adCloseX" type="button" aria-label="광고 닫기"><span id="adCloseXTxt">3</span></button>
   </div>
 </div>
 
@@ -471,21 +493,104 @@
   document.getElementById('rankCloseBtn').onclick = () => {
     document.getElementById('rankModal').classList.remove('open');
     if (wasRunningBeforeRank) {
-      running = true; startBgm(); lastT = performance.now(); requestAnimationFrame(loop);
+      startBgm();
+      startLoop();
     }
   };
 
+  // 광고 모달 상태는 항상 여기서만 바꾼다 (버튼 disabled·핸들러가 꼬이지 않게).
+  let adTimer = null;
+
+  function closeAdModal() {
+    if (adTimer) { clearInterval(adTimer); adTimer = null; }
+    const modal = document.getElementById('adModal');
+    if (modal) modal.classList.remove('open');
+    const btn = document.getElementById('adCloseBtn');
+    if (btn) { btn.onclick = null; btn.disabled = true; }
+    const x = document.getElementById('adCloseX');
+    if (x) { x.onclick = null; x.classList.remove('ready', 'nudge'); }
+  }
+
+  function openAdModal(onDone) {
+    const modal = document.getElementById('adModal');
+    const btn = document.getElementById('adCloseBtn');
+    const x = document.getElementById('adCloseX');
+    const xTxt = document.getElementById('adCloseXTxt');
+    const hint = document.getElementById('adHint');
+    let sec = 3;
+    let ready = false;
+    let closed = false;
+
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      closeAdModal();
+      onDone();
+    };
+
+    const paint = () => {
+      if (ready) {
+        xTxt.textContent = '✕';
+        x.classList.add('ready');
+        x.setAttribute('aria-label', '광고 닫기');
+        btn.disabled = false;
+        btn.textContent = '광고 닫고 계속하기 ▶';
+        btn.style.background = 'linear-gradient(135deg,#0ea5e9,#6366f1)';
+        btn.style.color = '#fff';
+        btn.style.cursor = 'pointer';
+        btn.style.boxShadow = '0 6px 20px rgba(14, 165, 233, 0.35)';
+        if (hint) hint.innerHTML = '이제 <b>오른쪽 위 ✕</b> 또는 <b>아래 버튼</b>을 누르면 바로 이어서 플레이돼요';
+      } else {
+        xTxt.textContent = String(sec);
+        x.classList.remove('ready');
+        btn.disabled = true;
+        btn.textContent = `${sec}초 후 닫기 가능...`;
+        btn.style.background = '#cbd5e1';
+        btn.style.color = '#475569';
+        btn.style.cursor = 'not-allowed';
+        btn.style.boxShadow = 'none';
+        if (hint) hint.textContent = `${sec}초만 기다리면 바로 닫을 수 있어요`;
+      }
+    };
+
+    // 오른쪽 위 ✕ · 하단 버튼 둘 다 같은 닫기 동작을 한다.
+    x.onclick = () => {
+      if (ready) { finish(); return; }
+      x.classList.remove('nudge');
+      void x.offsetWidth;
+      x.classList.add('nudge');
+    };
+    btn.onclick = () => { if (!btn.disabled) finish(); };
+
+    if (adTimer) { clearInterval(adTimer); adTimer = null; }
+    paint();
+    modal.classList.add('open');
+    adTimer = setInterval(() => {
+      sec--;
+      if (sec > 0) {
+        paint();
+      } else {
+        ready = true;
+        clearInterval(adTimer);
+        adTimer = null;
+        paint();
+      }
+    }, 1000);
+  }
+
   function resumeAfterAd() {
-    running = true;
+    closeAdModal();
     startBgm();
-    lastT = performance.now();
-    requestAnimationFrame(loop);
+    startLoop();                 // running = true · lastT 리셋 · 루프는 하나만
+    // 광고 뒤에 공이 패들에 붙은 채 멈춘 것처럼 보이지 않게 바로 발사한다.
+    if (st && st.stuck) launchBall();
+    if (st) draw();              // 첫 프레임을 즉시 그려 화면을 살린다
   }
 
   function showStageAd() {
-    running = false;
+    stopLoop();                  // 대기 중인 프레임까지 취소해 중복 루프를 막는다
     stopBgm();
-    const modal = document.getElementById('adModal');
+    updateHud();                 // 다음 스테이지 번호를 광고 전에 HUD에 반영
     const bridge = window.AndroidAds;
     // 안드로이드 앱: 실제 AdMob 전면 광고를 띄우고, 닫힘 콜백으로 게임을 이어간다.
     if (bridge && typeof bridge.showInterstitial === 'function') {
@@ -494,10 +599,9 @@
       const finish = () => {
         if (finished) return;
         finished = true;
-        if (safety) clearTimeout(safety);
+        if (safety) { clearTimeout(safety); safety = null; }
         window.onAdShown = null;
         window.onAdClosed = null;
-        modal.classList.remove('open');
         resumeAfterAd();
       };
       // 광고가 실제로 떴다면 안전 타임아웃은 끈다 (영상형 광고가 길어도 게임이 먼저 재개되지 않도록).
@@ -508,31 +612,8 @@
       try { bridge.showInterstitial(); } catch (e) { finish(); }
       return;
     }
-    // 웹 · 미니앱 환경: 데모 광고 모달
-    const btn = document.getElementById('adCloseBtn');
-    modal.classList.add('open');
-    let sec = 5;
-    btn.disabled = true;
-    btn.style.background = '#cbd5e1'; btn.style.color = '#475569'; btn.style.cursor = 'not-allowed';
-    btn.textContent = `${sec}초 후 닫기 가능...`;
-    const t = setInterval(() => {
-      sec--;
-      if (sec > 0) {
-        btn.textContent = `${sec}초 후 닫기 가능...`;
-      } else {
-        clearInterval(t);
-        btn.disabled = false;
-        btn.style.background = 'linear-gradient(135deg,#0ea5e9,#6366f1)';
-        btn.style.color = '#fff'; btn.style.cursor = 'pointer';
-        btn.textContent = '광고 닫고 계속하기 ▶';
-      }
-    }, 1000);
-    btn.onclick = () => {
-      if (btn.disabled) return;
-      clearInterval(t);
-      modal.classList.remove('open');
-      resumeAfterAd();
-    };
+    // 웹 · 미니앱 환경: 데모 광고 모달 (오른쪽 위 ✕ / 하단 버튼)
+    openAdModal(resumeAfterAd);
   }
 
   document.getElementById('hudRank').textContent = `${getLiveRanking(bestScore).rank}위`;
@@ -679,7 +760,20 @@
   let st = null;
   let running = false;
   let lastT = 0;
+  let rafId = 0;
   let keys = {};
+
+  // 게임 루프는 항상 하나만 돈다 (광고·랭킹창을 오가며 두 번 걸리면 2배속이 되거나 멈춘다).
+  function stopLoop() {
+    running = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
+  function startLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    running = true;
+    lastT = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
 
   window.addEventListener('keydown', e => keys[e.key] = true);
   window.addEventListener('keyup', e => keys[e.key] = false);
@@ -773,10 +867,8 @@
     resetBallOnPaddle();
     updateHud();
     document.getElementById('menuModal').classList.remove('open');
-    running = true;
     startBgm();
-    lastT = performance.now();
-    requestAnimationFrame(loop);
+    startLoop();
   }
   document.getElementById('startBtn').onclick = initGame;
 
@@ -967,7 +1059,7 @@
       vib(45);
       playPop(160, 0.25, 'sawtooth', 0.14);
       if (st.lives <= 0) {
-        running = false;
+        stopLoop();
         stopBgm();
         const { rank: fRank, prize: earnedP } = getLiveRanking(st.score);
         if (earnedP > 0) {
@@ -1053,7 +1145,7 @@
     // Stage Clear (up to Stage 100!)
     if (st.bricks.length === 0 && !st.boss) {
       if (st.stage >= 100) {
-        running = false;
+        stopLoop();
         stopBgm();
         top5.push({ score: st.score, stage: 100 });
         top5.sort((a, b) => b.score - a.score);
@@ -1081,6 +1173,7 @@
       playPop(659, 0.12, 'sine', 0.2);
       setTimeout(() => playPop(880, 0.2, 'sine', 0.2), 110);
       if (clearedStage % 5 === 0) {
+        updateHud();
         showStageAd();
         return;
       }
@@ -1362,12 +1455,14 @@
   }
 
   function loop(now) {
+    rafId = 0;
     if (!running) return;
     const dt = Math.min(0.04, (now - lastT) / 1000);
     lastT = now;
     update(dt);
     draw();
-    requestAnimationFrame(loop);
+    // update 중에 광고가 바로 닫혀 startLoop()이 먼저 걸렸을 수 있다 → 그때는 또 걸지 않는다.
+    if (running && rafId === 0) rafId = requestAnimationFrame(loop);
   }
 })();
 </script>
