@@ -523,7 +523,7 @@
     if (m.includes('not_enough_points')) {
       return need ? `포인트가 모자라요 (${fmtP(bal)}P / ${fmtP(need)}P 필요)` : '포인트가 모자라요';
     }
-    if (m.includes('store_required') || m.includes('address_required')) return '받으실 매장을 2자 이상 입력해 주세요';
+    if (m.includes('store_required') || m.includes('address_required')) return '교환할 매장(지점)을 2자 이상 입력해 주세요';
     if (m.includes('contact_required')) return '받을 연락처를 3자 이상 입력해 주세요';
     if (m.includes('invalid_coupon')) return '음식권 종류가 올바르지 않아요';
     if (m.includes('player_not_found')) return '먼저 한 판 플레이해서 기록을 남겨 주세요';
