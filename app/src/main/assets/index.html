@@ -166,14 +166,14 @@
   </div>
 </div>
 
-<!-- 5판(5스테이지)마다 스폰서 광고 모달 -->
+<!-- 5의 배수 스테이지 시작 전에 뜨는 스폰서 광고 모달 -->
 <div class="overlay" id="adModal" style="z-index:30;">
   <div class="modal" style="border-color:#f59e0b;">
-    <div style="font-size:11px; font-weight:800; color:#d97706; margin-bottom:6px;">📢 SPONSOR AD · 5스테이지 기념</div>
+    <div style="font-size:11px; font-weight:800; color:#d97706; margin-bottom:6px;">📢 SPONSOR AD · STAGE <span id="adStageNo">5</span> 시작 전</div>
     <div style="background:linear-gradient(135deg,#fef3c7,#fde68a); border-radius:14px; padding:22px 14px; margin-bottom:14px; border:1px solid #f59e0b;">
       <div style="font-size:28px; margin-bottom:6px;">☕</div>
       <div style="font-weight:900; font-size:16px; color:#78350f;">잠깐! 시원한 커피 한 잔 어때요?</div>
-      <div style="font-size:12px; color:#92400e; margin-top:4px;">5판(5스테이지)마다 나오는 광고 데모 화면이에요</div>
+      <div style="font-size:12px; color:#92400e; margin-top:4px;">5·10·15… 스테이지에 들어가기 전에 나오는 광고 데모 화면이에요</div>
     </div>
     <button class="btn-play" id="adCloseBtn" type="button" disabled style="background:#cbd5e1; color:#475569; box-shadow:none; cursor:not-allowed;">3초 후 닫기 가능...</button>
     <div id="adHint" style="margin-top:9px; font-size:11px; font-weight:800; color:#b45309; line-height:1.4;">광고를 본 뒤 <b>오른쪽 위 ✕</b> 또는 아래 버튼으로 닫으면 바로 이어서 플레이돼요</div>
@@ -1260,6 +1260,8 @@
     stopLoop();                  // 대기 중인 프레임까지 취소해 중복 루프를 막는다
     stopBgm();
     updateHud();                 // 다음 스테이지 번호를 광고 전에 HUD에 반영
+    const stageNoEl = document.getElementById('adStageNo');
+    if (stageNoEl && st) stageNoEl.textContent = st.stage;
     const bridge = window.AndroidAds;
     // 안드로이드 앱: 실제 AdMob 전면 광고를 띄우고, 닫힘 콜백으로 게임을 이어간다.
     if (bridge && typeof bridge.showInterstitial === 'function') {
@@ -1819,7 +1821,8 @@
       resetBallOnPaddle();
       playPop(659, 0.12, 'sine', 0.2);
       setTimeout(() => playPop(880, 0.2, 'sine', 0.2), 110);
-      if (clearedStage % 5 === 0) {
+      // 광고는 '스테이지 시작 전' — 5의 배수 스테이지에 들어가기 직전에 띄운다.
+      if (st.stage % 5 === 0) {
         updateHud();
         showStageAd();
         return;
