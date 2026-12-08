@@ -313,7 +313,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
             callBillingError("결제가 취소되었습니다.");
         } else {
-            String msg = billingResult.getMessage() == null ? "" : billingResult.getMessage();
+            String msg = billingResult.getDebugMessage() == null ? "" : billingResult.getDebugMessage();
             Log.w(TAG, "결제 오류: " + code + " " + msg);
             callBillingError("결제 오류 (" + code + ") " + msg);
         }
