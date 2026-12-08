@@ -659,14 +659,8 @@
     });
   }
 
-  // 쿠폰번호: 숫자만 있으면 4자리씩 끊어 보여 준다 (복사는 원본 그대로)
-  function couponCodeDisplay(code) {
-    const c = String(code || '').trim();
-    if (/^\d{12,20}$/.test(c)) return c.replace(/(\d{4})(?=\d)/g, '$1 ');
-    return c;
-  }
-
-  // 클립보드 복사 (미니앱/웹뷰 공통): clipboard API가 막히면 글자 선택 복사로 대신한다.
+  // 클립보드 복사 (웹뷰/브라우저): clipboard API가 막히면 글자 선택 복사로 대신한다.
+  // 미니앱 화면(안드로이드 웹뷰·아이폰)에는 navigator.clipboard가 없거나 거부되므로 실패를 정상으로 본다.
   async function copyText(text) {
     const v = String(text == null ? '' : text);
     try {
@@ -696,7 +690,7 @@
     return `<div style="margin-top:8px; padding:10px 12px; border-radius:12px; background:#ffffff; border:1.5px dashed #86efac;">
             <div style="font-size:9.5px; font-weight:900; color:#15803d; letter-spacing:0.08em;">🎟️ 쿠폰번호</div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:3px;">
-              <b style="font-family:'JetBrains Mono',monospace; font-size:19px; letter-spacing:0.05em; color:#0f172a; word-break:break-all; user-select:all;">${esc(couponCodeDisplay(code))}</b>
+              <b style="font-family:'JetBrains Mono',monospace; font-size:19px; letter-spacing:0.08em; color:#0f172a; word-break:break-all; user-select:all; -webkit-user-select:all;">${esc(code)}</b>
               <button class="coupon-copy" data-code="${esc(code)}" style="border:none; border-radius:8px; padding:6px 10px; background:#15803d; color:#fff; font-size:10.5px; font-weight:900; cursor:pointer;">번호 복사</button>
             </div>
             <div style="font-size:10px; font-weight:800; color:#334155; margin-top:6px; line-height:1.4;">매장에서 이 번호(바코드)를 제시하세요${store ? ` · 지점: ${esc(store)}` : ''}</div>
@@ -743,7 +737,19 @@
     box.querySelectorAll('.coupon-copy').forEach(btn => {
       btn.onclick = async () => {
         const ok = await copyText(btn.dataset.code);
-        toast(ok ? '쿠폰번호를 복사했어요' : '복사가 안 돼요. 번호를 길게 눌러 복사해 주세요');
+        if (ok) { toast('쿠폰번호를 복사했어요'); return; }
+        // 복사가 막힌 화면(앱·웹뷰)에서는 번호를 선택해 두고 길게 눌러 복사하라고 알린다.
+        const codeEl = btn.parentNode ? btn.parentNode.querySelector('b') : null;
+        try {
+          const sel = window.getSelection ? window.getSelection() : null;
+          if (sel && codeEl && document.createRange) {
+            const range = document.createRange();
+            range.selectNodeContents(codeEl);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        } catch (_) {}
+        toast('번호를 길게 눌러 복사해 주세요');
       };
     });
     box.querySelectorAll('.coupon-gift-img').forEach(im => {
