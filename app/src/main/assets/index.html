@@ -193,14 +193,14 @@
     <div id="couponPickTitle" style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🍗 음식권 고르기 · 원하는 메뉴를 눌러 주세요</div>
     <div id="couponTiers" style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:12px;"></div>
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 신청 <span id="couponOwned">0</span>건</div>
-    <div id="couponRuleNote" style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">모은 포인트로 치킨·햄버거·피자·족발 음식권을 신청해요. 한 번에 한 건씩 접수되고, 관리자 확인 후 배달됩니다.</div>
+    <div id="couponRuleNote" style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">모은 포인트로 치킨·햄버거·피자·족발 음식권을 신청해요. 매장에서 직접 받는 쿠폰이에요(배달 불가) · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.</div>
     <div id="couponList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
-    <div id="couponStoreNote" style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">신청 내역은 서버에 접수되고, 관리자 확인 후 순차 배달됩니다.</div>
+    <div id="couponStoreNote" style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">신청 내역은 서버에 접수되고, 관리자 확인 후 순차 지급됩니다.</div>
     <div id="deviceLine" style="margin-top:4px; font-size:9px; color:#cbd5e1; text-align:center; letter-spacing:0.4px;"></div>
   </div>
 </div>
 
-<!-- 💸 음식권 신청 모달 (연락처 + 배달 주소) -->
+<!-- 🏪 음식권 신청 모달 (연락처 + 받으실 매장) -->
 <div class="overlay" id="payoutModal" style="z-index:28;">
   <div class="modal" style="max-width:360px; text-align:left; border-color:#0ea5e9;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -210,9 +210,9 @@
     <div id="payoutSummary" style="font-size:12px; font-weight:800; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:8px 10px; margin-bottom:10px; line-height:1.5;"></div>
     <label for="payoutContact" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">연락처 (전화번호 또는 카톡 닉네임)</label>
     <input id="payoutContact" type="text" maxlength="40" autocomplete="off" placeholder="예: 010-0000-0000 / 카톡 abc123" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
-    <label for="payoutAddress" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">배달 주소 <span style="color:#dc2626; font-size:10px;">필수</span></label>
-    <input id="payoutAddress" type="text" maxlength="120" autocomplete="off" placeholder="예: 서울 강남구 테헤란로 123, 101동 1001호" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
-    <div id="payoutNote" style="font-size:11px; color:#64748b; line-height:1.55; margin-bottom:12px;">관리자 확인 후 순차 배달됩니다. 입력한 연락처와 배달 주소는 음식권 지급용으로 서버에 저장됩니다.</div>
+    <label for="payoutStore" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">받으실 매장 <span style="color:#dc2626; font-size:10px;">필수</span></label>
+    <input id="payoutStore" type="text" maxlength="60" autocomplete="off" placeholder="예: 네네치킨 강남점" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
+    <div id="payoutNote" style="font-size:11px; color:#64748b; line-height:1.55; margin-bottom:12px;">🏪 매장에서 직접 받는 쿠폰이에요(배달 불가). 관리자 확인 후 순차 지급됩니다. 입력한 연락처와 매장 이름은 음식권 지급용으로 서버에 저장됩니다.</div>
     <button id="payoutSubmitBtn" class="btn-play" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);">음식권 신청하기</button>
   </div>
 </div>
@@ -268,14 +268,15 @@
   let bestScore = Number(localStorage.getItem('brick_breaker_best') || 0);
   let myPoints = Number(localStorage.getItem('dolseonggu_points') || 0);
   let top5 = JSON.parse(localStorage.getItem('brick_breaker_top5') || '[]');
-  // 음식권 쿠폰 4종 — 서버 request_coupon 의 p_item 코드와 1:1로 맞춘다.
-  // 1P = 1원 꼴. krw는 관리자 정산용 표시 금액(화면에서는 작게만 참고 표기)
+  // 음식권 쿠폰 4종 — 서버 request_coupon 의 p_item 코드(chicken/burger/pizza/jokbal)와 1:1.
+  // points = 필요 포인트, krw = 참고 실가(작게만 표기). 브랜드·메뉴가 바뀌면 이 표만 고친다.
   const COUPON_ITEMS = [
-    { code: 'chicken', emoji: '🍗', name: '치킨',   points: 20000, krw: 20000 },
-    { code: 'burger',  emoji: '🍔', name: '햄버거', points: 6000,  krw: 6000 },
-    { code: 'pizza',   emoji: '🍕', name: '피자',   points: 24000, krw: 24000 },
-    { code: 'jokbal',  emoji: '🐷', name: '족발',   points: 28000, krw: 28000 }
+    { code: 'chicken', emoji: '🍗', brand: '네네치킨', menu: '후라이드 세트', desc: '후라이드 + 콜라 1.25L', points: 23000, krw: 23000 },
+    { code: 'burger',  emoji: '🍔', brand: '롯데리아', menu: '불고기세트', desc: '리아 불고기 + 감자 + 콜라', points: 6000, krw: 7500 },
+    { code: 'pizza',   emoji: '🍕', brand: '도미노', menu: '포테이토 L + 콜라', desc: '포테이토 L + 콜라 세트', points: 30200, krw: 30200 },
+    { code: 'jokbal',  emoji: '🐷', brand: '장충동왕족발보쌈', menu: '족발 소 + 쟁반국수', desc: '족발 소 + 쟁반국수 세트', points: 38000, krw: 38000 }
   ];
+  COUPON_ITEMS.forEach(t => { t.name = `${t.brand} ${t.menu}`; });
   function fmtP(n) { return Number(n).toLocaleString('ko-KR'); }
 
   /* =========================================================================
@@ -346,7 +347,7 @@
     },
     // 쿠폰함 안내
     couponNote() {
-      return '모은 포인트로 치킨·햄버거·피자·족발 음식권을 신청해요. 포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 신청은 매일 21:00~23:00.';
+      return '모은 포인트로 치킨·햄버거·피자·족발 음식권을 신청해요. 매장에서 직접 받는 쿠폰이에요(배달 불가) · 포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 신청은 매일 21:00~23:00.';
     }
   };
 
@@ -406,12 +407,12 @@
     if (oc) oc.style.display = (!server.online && server.offline) ? 'inline-block' : 'none';
     const note = document.getElementById('couponStoreNote');
     if (note) note.textContent = (server.online && server.known)
-      ? '신청 내역은 서버에 접수되고, 관리자 확인 후 순차 배달됩니다.'
+      ? '신청 내역은 서버에 접수되고, 관리자 확인 후 순차 지급됩니다.'
       : '신청 내역은 이 기기에만 저장됩니다.';
     const pn = document.getElementById('payoutNote');
     if (pn) pn.textContent = (server.online && server.known)
-      ? '관리자 확인 후 순차 배달됩니다. 입력한 연락처와 배달 주소는 음식권 지급용으로 서버에 저장됩니다.'
-      : '관리자 확인 후 순차 배달됩니다. 입력한 정보는 이 기기에만 저장됩니다.';
+      ? '🏪 매장에서 직접 받는 쿠폰이에요(배달 불가). 입력한 연락처와 매장 이름은 음식권 지급용으로 서버에 저장됩니다.'
+      : '🏪 매장에서 직접 받는 쿠폰이에요(배달 불가). 입력한 정보는 이 기기에만 저장됩니다.';
   }
 
   function serverOk() { server.online = true; paintServerState(); }
@@ -496,12 +497,12 @@
     }
   }
 
-  async function requestCouponServer(code, contact, address) {
+  async function requestCouponServer(code, contact, store) {
     try {
       const r = await rpc('request_coupon', {
         p_device_id: deviceId,
         p_contact: contact,
-        p_address: address,
+        p_store: store,
         p_item: code
       });
       serverOk();
@@ -523,7 +524,7 @@
     if (m.includes('not_enough_points')) {
       return need ? `포인트가 모자라요 (${fmtP(bal)}P / ${fmtP(need)}P 필요)` : '포인트가 모자라요';
     }
-    if (m.includes('address_required')) return '배달 주소를 5자 이상 입력해 주세요';
+    if (m.includes('store_required') || m.includes('address_required')) return '받으실 매장을 2자 이상 입력해 주세요';
     if (m.includes('contact_required')) return '받을 연락처를 3자 이상 입력해 주세요';
     if (m.includes('invalid_coupon')) return '음식권 종류가 올바르지 않아요';
     if (m.includes('player_not_found')) return '먼저 한 판 플레이해서 기록을 남겨 주세요';
@@ -579,15 +580,20 @@
   function itemByCode(code) {
     return COUPON_ITEMS.find(t => t.code === String(code || '')) || null;
   }
-  // 신청 한 건에 해당하는 음식권을 찾는다 (서버는 한글 이름, 기기는 코드)
+  // 신청 한 건에 해당하는 음식권을 찾는다.
+  // 서버 my_status 는 코드 대신 브랜드·메뉴 이름(item)을 주므로 이름·키워드로도 찾는다.
+  const ITEM_KEYWORDS = { chicken: ['네네', '후라이드'], burger: ['롯데', '불고기'], pizza: ['도미노', '포테이토'], jokbal: ['장충동', '족발'] };
   function itemOfRequest(r) {
-    const byCode = itemByCode(r && (r.item_code || r.item));
+    const raw = String((r && (r.item_code || r.item)) || '').trim();
+    const byCode = itemByCode(raw);
     if (byCode) return byCode;
-    const byName = COUPON_ITEMS.find(t => t.name === String((r && r.item) || ''));
+    const byName = COUPON_ITEMS.find(t => t.name === raw || t.brand === raw);
     if (byName) return byName;
+    const byKeyword = COUPON_ITEMS.find(t => (ITEM_KEYWORDS[t.code] || []).some(k => raw.includes(k)));
+    if (byKeyword) return byKeyword;
     const byKrw = COUPON_ITEMS.find(t => Number(t.krw) === Number(r && r.coupon_krw));
     if (byKrw) return byKrw;
-    return { code: '', emoji: '🎟️', name: String((r && r.item) || '음식권'), points: Number((r && r.points_used) || 0), krw: Number((r && r.coupon_krw) || 0) };
+    return { code: '', emoji: '🎟️', brand: raw || '음식권', menu: '', name: raw || '음식권', points: Number((r && r.points_used) || 0), krw: Number((r && r.coupon_krw) || 0) };
   }
 
   function renderCouponTiers() {
@@ -606,18 +612,19 @@
           ? `${COUPON_WINDOW.start}:00~${COUPON_WINDOW.end}:00에 신청`
           : (bal >= t.points ? '지급 신청 가능' : `${fmtP(t.points - bal)}P 부족`));
       const pct = Math.max(0, Math.min(100, Math.round((bal / t.points) * 100)));
-      return `<button data-item="${t.code}" class="coupon-item" ${ok ? '' : 'disabled'} style="border:none; border-radius:12px; padding:8px 4px; text-align:center; cursor:${ok ? 'pointer' : 'default'}; background:${bg}; color:${fg}; box-shadow:${ok ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
-        <div style="font-size:21px; line-height:1.05;">${t.emoji}</div>
-        <div style="font-size:13px; font-weight:900; margin-top:2px;">${t.name}</div>
-        <div style="font-size:11px; font-weight:900; margin-top:1px;">${fmtP(t.points)}P</div>
-        <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
+      return `<button data-item="${t.code}" class="coupon-item" title="${t.name}" ${ok ? '' : 'disabled'} style="border:none; border-radius:12px; padding:8px 5px 7px; text-align:center; cursor:${ok ? 'pointer' : 'default'}; background:${bg}; color:${fg}; box-shadow:${ok ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
+        <div style="font-size:20px; line-height:1.05;">${t.emoji}</div>
+        <div style="font-size:11.5px; font-weight:900; margin-top:2px; line-height:1.2; word-break:keep-all;">${t.brand}</div>
+        <div style="font-size:9px; font-weight:800; margin-top:1px; line-height:1.25; opacity:0.9; word-break:keep-all;">${t.menu}</div>
+        <div style="font-size:11px; font-weight:900; margin-top:3px;">${fmtP(t.points)}P</div>
+        <div style="display:flex; align-items:center; gap:3px; margin-top:3px;">
           <div style="flex:1; height:4px; border-radius:99px; background:${ok ? 'rgba(255,255,255,0.4)' : '#cbd5e1'}; overflow:hidden;">
             <div style="width:${pct}%; height:100%; background:${ok ? '#fff' : '#f59e0b'}; border-radius:99px;"></div>
           </div>
           <span style="font-size:8px; font-weight:900; opacity:0.85;">${pct}%</span>
         </div>
-        <div style="font-size:9px; font-weight:800; margin-top:2px; opacity:0.9; line-height:1.3;">${sub}</div>
-        <div style="font-size:8px; margin-top:1px; opacity:0.6;">참고 ${fmtP(t.krw)}원 상당</div>
+        <div style="font-size:8.5px; font-weight:800; margin-top:2px; opacity:0.9; line-height:1.3;">${sub}</div>
+        <div style="font-size:7.5px; margin-top:1px; opacity:0.6;">참고 ${fmtP(t.krw)}원</div>
       </button>`;
     }).join('');
     box.querySelectorAll('.coupon-item').forEach(btn => {
@@ -649,7 +656,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:${st === 'pending' ? '#fffbeb' : '#f8fafc'}; border:1px solid ${st === 'pending' ? '#fcd34d' : '#e2e8f0'};">
         <div style="min-width:0;">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span style="font-weight:900; font-size:13px; color:#b45309;">${it.emoji} ${it.name}</span>${badge}
+            <span style="font-weight:900; font-size:12.5px; color:#b45309; word-break:keep-all;">${it.emoji} ${it.name}</span>${badge}
           </div>
           <div style="font-size:10px; color:#64748b; margin-top:2px;">${used ? fmtP(used) + 'P 사용 · ' : ''}${no}${when ? ' · ' + when : ''}</div>
         </div>
@@ -659,20 +666,20 @@
 
   let payoutItem = null;        // 신청할 음식권
   let lastContact = '';
-  let lastAddress = '';
+  let lastStore = '';
 
-  // 음식권을 고르면 연락처·배달 주소 모달을 열고, 신청 버튼이 서버 request_coupon(또는 기기 안 기록)을 부른다.
+  // 음식권을 고르면 연락처·받으실 매장 모달을 열고, 신청 버튼이 서버 request_coupon(또는 기기 안 기록)을 부른다.
   function openCouponRequest(code) {
     const it = itemByCode(code);
     if (!it) return;
     payoutItem = it;
     const bal = balance();
     document.getElementById('payoutSummary').innerHTML =
-      `${it.emoji} <b>${it.name} 음식권</b> · ${fmtP(it.points)}P<br><span style="font-size:11px; font-weight:700; color:#0369a1;">보유 ${fmtP(bal)}P → 신청하면 ${fmtP(it.points)}P가 차감돼요</span>`;
+      `${it.emoji} <b>${it.name}</b> · ${fmtP(it.points)}P<br><span style="font-size:11px; font-weight:700; color:#475569;">${it.desc} · 참고 실가 ${fmtP(it.krw)}원</span><br><span style="font-size:11px; font-weight:700; color:#0369a1;">보유 ${fmtP(bal)}P → 신청하면 ${fmtP(it.points)}P가 차감돼요</span>`;
     const input = document.getElementById('payoutContact');
     input.value = lastContact;
-    const addr = document.getElementById('payoutAddress');
-    if (addr) addr.value = lastAddress;
+    const store = document.getElementById('payoutStore');
+    if (store) store.value = lastStore;
     const btn = document.getElementById('payoutSubmitBtn');
     btn.textContent = '음식권 신청하기';
     btn.disabled = false;
@@ -687,17 +694,17 @@
 
   async function submitPayout() {
     const input = document.getElementById('payoutContact');
-    const addrInput = document.getElementById('payoutAddress');
+    const storeInput = document.getElementById('payoutStore');
     const contact = ((input && input.value) || '').trim();
-    const address = ((addrInput && addrInput.value) || '').trim();
+    const store = ((storeInput && storeInput.value) || '').trim();
     if (contact.length < 3) {
       toast(couponErrText({ message: 'contact_required' }));
       try { input.focus(); } catch (_) {}
       return;
     }
-    if (address.length < 5) {
-      toast(couponErrText({ message: 'address_required' }));
-      try { if (addrInput) addrInput.focus(); } catch (_) {}
+    if (store.length < 2) {
+      toast(couponErrText({ message: 'store_required' }));
+      try { if (storeInput) storeInput.focus(); } catch (_) {}
       return;
     }
     if (!payoutItem) { closePayout(); return; }
@@ -710,21 +717,21 @@
     const need = it.points;
     const btn = document.getElementById('payoutSubmitBtn');
 
-    // ── 서버 모드: request_coupon(p_device_id, p_contact, p_address, p_item)
+    // ── 서버 모드: request_coupon(p_device_id, p_contact, p_store, p_item)
     if (server.online) {
       if (btn.disabled) return;
       lastContact = contact;
-      lastAddress = address;
+      lastStore = store;
       btn.disabled = true;
       btn.textContent = '신청 중...';
       try {
-        await requestCouponServer(it.code, contact, address);
+        await requestCouponServer(it.code, contact, store);
         await refreshStatus();
         closePayout();
         updateWallet();
         playPop(988, 0.14, 'sine', 0.2);
         setTimeout(() => playPop(1318, 0.18, 'sine', 0.2), 90);
-        toast(`${it.emoji} ${it.name} 신청 완료! 정산 대기중이에요`);
+        toast(`${it.emoji} ${it.brand} 신청 완료! 정산 대기중이에요`);
       } catch (e) {
         btn.disabled = false;
         btn.textContent = '음식권 신청하기';
@@ -752,11 +759,12 @@
       id: null,
       item: it.name,
       item_code: it.code,
+      brand: it.brand,
       emoji: it.emoji,
       coupon_krw: it.krw,
       points_used: need,
       contact,
-      address,
+      store,
       status: 'pending',
       created_at: new Date().toISOString()
     });
@@ -764,12 +772,12 @@
     myPoints = Math.max(0, myPoints - need);
     try { localStorage.setItem('dolseonggu_points', String(myPoints)); } catch (_) {}
     lastContact = contact;
-    lastAddress = address;
+    lastStore = store;
     closePayout();
     updateWallet();
     playPop(988, 0.14, 'sine', 0.2);
     setTimeout(() => playPop(1318, 0.18, 'sine', 0.2), 90);
-    toast(`${it.emoji} ${it.name} 신청 완료! (오프라인 기록)`);
+    toast(`${it.emoji} ${it.brand} 신청 완료! (오프라인 기록)`);
   }
 
   document.getElementById('payoutCloseBtn').onclick = closePayout;

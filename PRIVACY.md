@@ -18,11 +18,10 @@
 | 닉네임 (2~12자, 이용자가 직접 입력) | 최초 실행 및 변경 시 | 랭킹 표시, 쿠폰 지급 확인 | 기기 + 서버 |
 | 게임 기록 (점수, 도달 스테이지, 그때의 등수, 적립 포인트) | 한 판이 끝날 때마다 | 실시간 랭킹, 포인트 정산 | 서버 |
 | 포인트 잔액 (누적·사용·잔여) | 판 종료 및 쿠폰 신청 시 | 포인트 관리 | 기기 + 서버 |
-| 음식권 신청 (음식권 종류, 사용한 포인트, 신청 시 입력한 연락처, **배달 주소**, 신청 시각, 처리 상태) | 치킨·햄버거·피자·족발 음식권을 신청할 때 | 음식권 배달 및 정산 | 서버 |
+| 음식권 신청 (음식권 종류, 사용한 포인트, 신청 시 입력한 연락처, **받을 매장(지점) 이름**, 신청 시각, 처리 상태) | 치킨·햄버거·피자·족발 음식권을 신청할 때 | 음식권 지급(매장 수령) 및 정산 | 서버 |
 
-- 이름·이메일·위치·연락처 목록·사진·카메라·마이크는 **요청하지도, 수집하지도 않습니다.**
-- **전화번호(연락처)와 배달 주소**는 이용자가 **음식권을 신청할 때 직접 입력한 경우에만** 저장됩니다. 음식권 배달에 꼭 필요해 둘 다 입력해야 신청이 접수되며, 오직 음식권 배달과 정산 확인에만 사용합니다.
-- 음식권을 실제로 배달할 때, 배달에 필요한 범위에서 해당 음식점·배달 주문 서비스에 배달 주소와 연락처가 전달될 수 있습니다.
+- 이름·이메일·**주소**·위치·연락처 목록·사진·카메라·마이크는 **요청하지도, 수집하지도 않습니다.**
+- **전화번호(연락처)와 받을 매장(지점) 이름**은 이용자가 **음식권을 신청할 때 직접 입력한 경우에만** 저장됩니다. 음식권은 **매장에서 직접 받는 방식(배달 불가)** 이라 지점을 확인하려면 둘 다 입력해야 하며, 오직 음식권 지급 확인과 정산에만 사용합니다.
 - 게임 기록과 포인트는 랭킹·정산 목적 외에는 사용하지 않습니다.
 
 ## 2. 기기 안에 저장되는 정보 (`localStorage`)
@@ -33,7 +32,7 @@
 |---|---|
 | 기기 식별자 / 닉네임 | 위 1항의 값 사본 (서버에 연결하지 못해도 게임이 동작하도록) |
 | 게임 포인트 | 마지막으로 확인된 포인트 잔액 |
-| 음식권 신청 내역 | 음식권 종류, 사용 포인트, 신청 연락처·배달 주소, 신청 시각, 상태 |
+| 음식권 신청 내역 | 음식권 종류, 사용 포인트, 신청 연락처·받을 매장, 신청 시각, 상태 |
 | 최고 점수 / 명예의 전당 | 최고 점수와 TOP 5 기록 |
 | 설정 | 음소거 여부 등 간단한 설정값 |
 
@@ -86,7 +85,7 @@
 - 다만 서비스 운영을 위해 아래 업체에 처리를 위탁합니다.
   - **Supabase Inc.** — 데이터베이스 보관(싱가폴 리전)
   - **Google LLC (Google AdMob)** — 광고 게재 (위 4항의 정보를 자사 정책에 따라 처리)
-- 음식권 신청 시 입력한 연락처와 배달 주소는 **개발자 본인**이 배달·정산 목적으로만 열람하며, 실제 배달을 주문할 때 배달에 필요한 범위에서 음식점·배달 주문 서비스에 전달됩니다.
+- 음식권 신청 시 입력한 연락처와 받을 매장(지점) 이름은 **개발자 본인**이 지급 확인·정산 목적으로만 열람합니다. 배달은 하지 않으며 배달 주소는 수집하지 않습니다.
 
 ## 7. 아동의 개인정보
 
@@ -97,7 +96,7 @@
 ## 8. 이용자의 권리와 데이터 삭제
 
 - 기기에 저장된 정보(포인트·쿠폰·점수)는 **앱 삭제** 또는 **기기 설정 → 애플리케이션 → 돌성구 → 저장공간 → 데이터 삭제**로 언제든 직접 삭제할 수 있습니다.
-- **서버에 저장된 정보**(기기 식별자, 닉네임, 게임 기록, 포인트, 음식권 신청 내역 — 연락처·배달 주소 포함)의 열람·정정·삭제를 원하시면 아래 문의처(GitHub 이슈)로 **닉네임과 기기의 "기기 번호"** 를 알려 주세요. 확인 후 삭제해 드립니다.
+- **서버에 저장된 정보**(기기 식별자, 닉네임, 게임 기록, 포인트, 음식권 신청 내역 — 연락처·받을 매장 포함)의 열람·정정·삭제를 원하시면 아래 문의처(GitHub 이슈)로 **닉네임과 기기의 "기기 번호"** 를 알려 주세요. 확인 후 삭제해 드립니다.
   - 기기 번호는 앱의 **쿠폰함 화면 맨 아래**에 표시되는 8자리 값입니다.
 - 다만 이미 지급이 끝났거나 정산이 진행 중인 쿠폰 신청 기록은 부정 사용 방지와 정산 확인을 위해 **처리 완료 후 일정 기간** 보관될 수 있습니다.
 - 광고 ID와 맞춤 광고 설정은 **기기 설정 → Google → 광고**에서 직접 관리할 수 있습니다.
@@ -109,7 +108,7 @@
 - 개정 이력
   - 2026-12-07 Google AdMob 광고 도입(광고 ID·인터넷 권한, 제3자 광고 처리 내용) 반영.
   - 2026-12-08 실시간 랭킹·포인트·쿠폰 지급 신청용 서버(Supabase, 싱가폴 리전) 도입에 따라 닉네임·기기 식별자·게임 기록·포인트·쿠폰 신청 연락처의 서버 저장 및 국외 이전 내용 반영.
-  - 2026-12-08 쿠폰을 금액권에서 **음식권(치킨·햄버거·피자·족발)** 으로 바꾸면서, 배달에 필요한 **배달 주소**를 서버에 저장하는 항목과 배달 시 음식점·배달 주문 서비스로의 전달 가능성을 반영.
+  - 2026-12-08 쿠폰을 금액권에서 **음식권(치킨·햄버거·피자·족발)** 으로 바꾸면서, 매장 수령에 필요한 **받을 매장(지점) 이름**과 연락처를 서버에 저장하는 항목 반영. 배달 주소는 수집하지 않습니다(매장 픽업 전용).
 
 ## 10. 문의처
 
@@ -123,9 +122,9 @@
 
 **Privacy Policy for the Android game "돌성구" (com.kimwansu.dolseonggu)** — Effective date: December 8, 2026.
 
-- **No sign-up or login.** The app creates a random per-device identifier (UUID) and stores the following on the developer's server (Supabase, hosted in the Singapore region): the device identifier, the **nickname** the player types (2–12 characters), **game records** (score, stage reached, rank at play, awarded points), **point balance**, and **food coupon requests** (food item, points used, the contact number and **delivery address** entered when requesting, request time, status).
-- Nickname, records and points are used only for the leaderboard and point/coupon settlement. The contact number and delivery address are entered by the player only when requesting a food coupon (both are required so the food can be delivered); they are used only to deliver the coupon and confirm settlement, and may be passed to the restaurant or delivery service to the extent needed for delivery.
-- The app does not request or collect name, email, location, contacts, photos, camera or microphone.
+- **No sign-up or login.** The app creates a random per-device identifier (UUID) and stores the following on the developer's server (Supabase, hosted in the Singapore region): the device identifier, the **nickname** the player types (2–12 characters), **game records** (score, stage reached, rank at play, awarded points), **point balance**, and **food coupon requests** (food item, points used, the contact number and **pickup store name** entered when requesting, request time, status).
+- Nickname, records and points are used only for the leaderboard and point/coupon settlement. The contact number and pickup store name are entered by the player only when requesting a food coupon (both are required because the coupon is collected in person at the store); they are used only to confirm and settle the coupon.
+- The app does not request or collect name, email, address, location, contacts, photos, camera or microphone. Food coupons are pickup only; delivery addresses are not collected.
 - Local copies of the nickname, balance, coupons and high scores are kept in the device's `localStorage`, so the game still works when the server is unreachable; in that case points and coupons are computed on the device only. Deleting the app or its data removes the local copies.
 - Server data is hosted by **Supabase Inc.** in the **Singapore region (ap-southeast-1)**, so personal data may be transferred outside the user's country. The app can only call developer-defined functions (submit a run, read the leaderboard, read my status, request a coupon); it cannot access the database tables directly. https://supabase.com/privacy
 - **Ads:** the app shows **Google AdMob interstitial ads every 5 stages**. Google LLC and its ad partners may automatically process the advertising ID, App Set ID, IP address, approximate location, device information, ad impression/click events and diagnostic logs, and may transfer this data internationally (e.g. to the United States). See https://policies.google.com/privacy and https://policies.google.com/technologies/partner-sites. Personalized ads can be turned off or the ad ID reset in **Settings → Google → Ads** (https://adssettings.google.com).
