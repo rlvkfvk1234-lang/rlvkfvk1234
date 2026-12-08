@@ -1458,6 +1458,8 @@
   canvas.addEventListener('pointerdown', e => {
     setPaddleFromClientX(e.clientX);
     if (st && st.stuck) launchBall();
+    // 루프가 어떤 이유로 멈춰 있으면 터치 한 번으로 다시 살린다.
+    if (st && !running) { startBgm(); startLoop(); }
   });
   canvas.addEventListener('pointermove', e => {
     if (e.buttons > 0 || e.pointerType === 'touch') setPaddleFromClientX(e.clientX);
@@ -2118,6 +2120,7 @@
     if (!running) return;
     const dt = Math.min(0.04, (now - lastT) / 1000);
     lastT = now;
+    lastFrameAt = now;
     // 한 프레임에서 예외가 나도 게임이 통째로 멈추지 않게 막는다.
     try {
       update(dt);
@@ -2140,6 +2143,17 @@
     document.body.appendChild(box);
   }
   window.addEventListener('error', e => showCrash(e.error || e.message));
+
+  // 멈춤 감시: 게임 중인데 프레임이 1.5초 넘게 안 돌면 상태를 남기고 루프를 다시 살린다.
+  let lastFrameAt = 0;
+  setInterval(() => {
+    if (!running || !st) return;
+    const now = performance.now();
+    if (now - lastFrameAt < 1500) return;
+    showCrash(new Error(`멈춤 감지 · stage ${st.stage} · balls ${st.balls.length} · bricks ${st.bricks.length} · stuck ${st.stuck}`));
+    if (!st.balls.length) resetBallOnPaddle();
+    startLoop();
+  }, 900);
   updateWallet();
   setNickLabel();
   document.getElementById('rankNote').textContent = POINT_RULES.rankFootnote();
