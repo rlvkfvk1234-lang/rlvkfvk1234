@@ -166,18 +166,29 @@
   </div>
 </div>
 
-<!-- 5의 배수 스테이지 시작 전에 뜨는 스폰서 광고 모달 -->
+<!-- 4의 배수 스테이지 시작 전에 뜨는 스폰서 광고 모달 -->
 <div class="overlay" id="adModal" style="z-index:30;">
   <div class="modal" style="border-color:#f59e0b;">
-    <div style="font-size:11px; font-weight:800; color:#d97706; margin-bottom:6px;">📢 SPONSOR AD · STAGE <span id="adStageNo">5</span> 시작 전</div>
+    <div id="adTitleLine" style="font-size:11px; font-weight:800; color:#d97706; margin-bottom:6px;">📢 SPONSOR AD · STAGE <span id="adStageNo">4</span> 시작 전</div>
     <div style="background:linear-gradient(135deg,#fef3c7,#fde68a); border-radius:14px; padding:22px 14px; margin-bottom:14px; border:1px solid #f59e0b;">
       <div style="font-size:28px; margin-bottom:6px;">☕</div>
       <div style="font-weight:900; font-size:16px; color:#78350f;">잠깐! 시원한 커피 한 잔 어때요?</div>
-      <div style="font-size:12px; color:#92400e; margin-top:4px;">5·10·15… 스테이지에 들어가기 전에 나오는 광고 데모 화면이에요</div>
+      <div id="adSubLine" style="font-size:12px; color:#92400e; margin-top:4px;">4·8·12… 스테이지에 들어가기 전에 나오는 광고 데모 화면이에요</div>
     </div>
     <button class="btn-play" id="adCloseBtn" type="button" disabled style="background:#cbd5e1; color:#475569; box-shadow:none; cursor:not-allowed;">3초 후 닫기 가능...</button>
     <div id="adHint" style="margin-top:9px; font-size:11px; font-weight:800; color:#b45309; line-height:1.4;">광고를 본 뒤 <b>오른쪽 위 ✕</b> 또는 아래 버튼으로 닫으면 바로 이어서 플레이돼요</div>
     <button class="ad-close-x" id="adCloseX" type="button" aria-label="광고 닫기"><span id="adCloseXTxt">3</span></button>
+  </div>
+</div>
+
+<!-- 📺 광고 보고 부활 모달 -->
+<div class="overlay" id="reviveModal" style="z-index:29;">
+  <div class="modal" style="border-color:#f43f5e;">
+    <div style="font-size:32px; margin-bottom:4px;">💔</div>
+    <h2 style="margin:0 0 6px; font-size:20px; color:#0f172a;">하트가 다 떨어졌어요!</h2>
+    <div id="reviveDesc" style="font-size:13px; color:#475569; margin-bottom:16px; line-height:1.45;">지금 광고를 보면 하트 1개로 바로 이어서 할 수 있어요. (한 판에 1번)</div>
+    <button class="btn-play" id="reviveWatchBtn" type="button" style="background:linear-gradient(135deg,#f43f5e,#fb7185); box-shadow:0 6px 20px rgba(244,63,94,0.35); margin-bottom:8px;">📺 광고 보고 부활하기 (❤️ +1)</button>
+    <button id="reviveGiveUpBtn" type="button" style="width:100%; padding:11px; border-radius:12px; border:1px solid #cbd5e1; background:#f8fafc; color:#475569; font-weight:800; font-size:13px; cursor:pointer;">그냥 끝내기</button>
   </div>
 </div>
 
@@ -1259,8 +1270,10 @@
     stopLoop();                  // 대기 중인 프레임까지 취소해 중복 루프를 막는다
     stopBgm();
     updateHud();                 // 다음 스테이지 번호를 광고 전에 HUD에 반영
-    const stageNoEl = document.getElementById('adStageNo');
-    if (stageNoEl && st) stageNoEl.textContent = st.stage;
+    const titleEl = document.getElementById('adTitleLine');
+    const subEl = document.getElementById('adSubLine');
+    if (titleEl && st) titleEl.innerHTML = `📢 SPONSOR AD · STAGE <span id="adStageNo">${st.stage}</span> 시작 전`;
+    if (subEl) subEl.textContent = '4·8·12… 스테이지에 들어가기 전에 나오는 광고 데모 화면이에요';
     const bridge = window.AndroidAds;
     // 안드로이드 앱: 실제 AdMob 전면 광고를 띄우고, 닫힘 콜백으로 게임을 이어간다.
     if (bridge && typeof bridge.showInterstitial === 'function') {
@@ -1284,6 +1297,73 @@
     }
     // 웹 · 미니앱 환경: 데모 광고 모달 (오른쪽 위 ✕ / 하단 버튼)
     openAdModal(resumeAfterAd);
+  }
+
+  function closeReviveModal() {
+    const rm = document.getElementById('reviveModal');
+    if (rm) rm.classList.remove('open');
+  }
+
+  function resumeAfterRevive() {
+    closeAdModal();
+    closeReviveModal();
+    if (!st) return;
+    st.reviveUsed = true;
+    st.lives = 1;
+    st.hazards = [];
+    st.combo = 0;
+    resetBallOnPaddle();
+    updateHud();
+    startBgm();
+    startLoop();
+    draw();
+  }
+
+  function showReviveAd() {
+    closeReviveModal();
+    const titleEl = document.getElementById('adTitleLine');
+    const subEl = document.getElementById('adSubLine');
+    if (titleEl) titleEl.textContent = '📺 부활 광고 시청 중';
+    if (subEl) subEl.textContent = '광고를 닫으면 하트 1개로 바로 이어서 플레이돼요';
+    const bridge = window.AndroidAds;
+    if (bridge && (typeof bridge.showRewarded === 'function' || typeof bridge.showInterstitial === 'function')) {
+      let finished = false;
+      let safety = null;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (safety) { clearTimeout(safety); safety = null; }
+        window.onAdShown = null;
+        window.onAdClosed = null;
+        resumeAfterRevive();
+      };
+      window.onAdShown = () => { if (safety) { clearTimeout(safety); safety = null; } };
+      window.onAdClosed = finish;
+      safety = setTimeout(finish, 8000);
+      try {
+        if (typeof bridge.showRewarded === 'function') bridge.showRewarded();
+        else bridge.showInterstitial();
+      } catch (e) { finish(); }
+      return;
+    }
+    openAdModal(resumeAfterRevive);
+  }
+
+  function openReviveModal() {
+    stopLoop();
+    stopBgm();
+    updateHud();
+    const rm = document.getElementById('reviveModal');
+    const desc = document.getElementById('reviveDesc');
+    if (desc && st) {
+      desc.textContent = `STAGE ${st.stage} · ${st.score.toLocaleString()}점 — 광고를 보면 하트 1개로 바로 이어서 할 수 있어요! (한 판에 1번)`;
+    }
+    document.getElementById('reviveWatchBtn').onclick = () => showReviveAd();
+    document.getElementById('reviveGiveUpBtn').onclick = () => {
+      closeReviveModal();
+      finishRun('💥 게임 오버', '다시 도전하기');
+    };
+    if (rm) rm.classList.add('open');
   }
 
   document.getElementById('hudRank').textContent = `${getLiveRanking(bestScore).rank}위`;
@@ -1419,7 +1499,8 @@
     { base: '#6b7280', hi: '#9ca3af', lo: '#374151', speck: '#1f2937' }, // 시멘트 회색 벽돌
     { base: '#475569', hi: '#64748b', lo: '#1e293b', speck: '#0f172a' }, // 현무암/화강암 벽돌
   ];
-  const MAX_LIVES = 5;
+  const MAX_LIVES = 4;
+  const MAX_EXTRA_LIFE_DROPS = 2;
   const PW_TYPES = [
     { kind: 'multi', ico: '⚡', col: '#38bdf8' },
     { kind: 'fire', ico: '🔥', col: '#f97316' },
@@ -1530,7 +1611,7 @@
     setTimeout(() => playPop(659.25, 0.08, 'triangle', 0.18), 70);
     setTimeout(() => playPop(783.99, 0.15, 'sine', 0.2), 140);
     st = {
-      stage: 1, score: 0, lives: 3, combo: 0, shake: 0,
+      stage: 1, score: 0, lives: 2, lifeDropped: 0, reviveUsed: false, combo: 0, shake: 0,
       paddle: { x: W / 2, y: H - 58, w: 104, baseW: 104, h: 14, flash: 0 },
       balls: [], bricks: buildStage(1), boss: null, hazards: [],
       particles: [], powerups: [], lasers: [], popups: [], rings: [],
@@ -1596,7 +1677,8 @@
       }
       if (st.combo >= 3) st.popups.push({ x: b.x + b.w/2, y: b.y, txt: `+${pts} (${st.combo}콤보)`, col: '#facc15', t: 0.7 });
       if (Math.random() < 0.22) {
-        const canDropLife = st.lives < MAX_LIVES && Math.random() < 0.08;
+        const canDropLife = st.lifeDropped < MAX_EXTRA_LIFE_DROPS && st.lives < MAX_LIVES && Math.random() < 0.12;
+        if (canDropLife) st.lifeDropped++;
         const pw = canDropLife
           ? PW_TYPES.find(p => p.kind === 'life')
           : PW_NON_LIFE[Math.floor(Math.random() * PW_NON_LIFE.length)];
@@ -1737,6 +1819,10 @@
       vib(45);
       playPop(160, 0.25, 'sawtooth', 0.14);
       if (st.lives <= 0) {
+        if (!st.reviveUsed) {
+          openReviveModal();
+          return;
+        }
         stopLoop();
         stopBgm();
         finishRun('💥 게임 오버', '다시 도전하기');
@@ -1767,6 +1853,11 @@
         playPop(130, 0.18, 'sawtooth', 0.25);
         st.lives--;
         if (st.lives <= 0) {
+          if (!st.reviveUsed) {
+            vib(80);
+            openReviveModal();
+            return;
+          }
           stopLoop(); stopBgm(); vib(80);
           finishRun('💥 게임 오버', '다시 도전하기');
           return;
@@ -1832,8 +1923,8 @@
       resetBallOnPaddle();
       playPop(659, 0.12, 'sine', 0.2);
       setTimeout(() => playPop(880, 0.2, 'sine', 0.2), 110);
-      // 광고는 '스테이지 시작 전' — 5의 배수 스테이지에 들어가기 직전에 띄운다.
-      if (st.stage % 5 === 0) {
+      // 광고는 '스테이지 시작 전' — 4의 배수 스테이지에 들어가기 직전에 띄운다.
+      if (st.stage % 4 === 0) {
         updateHud();
         showStageAd();
         return;
