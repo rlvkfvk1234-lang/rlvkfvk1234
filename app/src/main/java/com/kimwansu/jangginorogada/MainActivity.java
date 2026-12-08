@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.tts.TextToSpeech;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -41,12 +42,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * '장기 노(로)가다' 앱 본체.
- * assets/index.html 게임을 WebView 로 띄우고, 광고(AdMob)와 달 충전(Google Play 인앱결제)을
- * JavaScript 브리지(AndroidAds / AndroidBilling)로 연결한다.
+ * assets/index.html 게임을 WebView 로 띄우고, 광고(AdMob), 달 충전(Google Play 인앱결제),
+ * 한국어 음성 안내(TTS)를 JavaScript 브리지(AndroidAds / AndroidBilling / AndroidTTS)로 연결한다.
  */
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "JanggiApp";
@@ -59,6 +61,11 @@ public class MainActivity extends AppCompatActivity {
     private static final long BILLING_CONNECT_TIMEOUT_MS = 15_000L;
 
     private WebView webView;
+
+    // ---- 음성 (한국어 TTS) ----
+    private TextToSpeech tts;
+    /** TTS 엔진 초기화가 끝났는지. 초기화 전에 들어온 발화 요청은 버린다. */
+    private volatile boolean ttsReady = false;
 
     // ---- 광고 ----
     private InterstitialAd interstitialAd;
@@ -90,16 +97,72 @@ public class MainActivity extends AppCompatActivity {
         s.setLoadWithOverviewMode(true);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
-        // 게임(HTML)에서 window.AndroidAds.showInterstitial() / window.AndroidBilling.purchase(sku) 로 호출한다.
+        // 게임(HTML)에서 window.AndroidAds.showInterstitial() /
+        // window.AndroidBilling.purchase(sku) / window.AndroidTTS.speak(text, pitch, rate) 로 호출한다.
         webView.addJavascriptInterface(new AndroidAds(this), "AndroidAds");
         webView.addJavascriptInterface(new AndroidBilling(this), "AndroidBilling");
+        webView.addJavascriptInterface(new AndroidTTS(this), "AndroidTTS");
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
 
+        // 한국어 TTS 엔진 초기화 (WebView 의 speechSynthesis 는 안드로이드에서 동작하지 않아 네이티브 TTS 로 읽어 준다)
+        initTts();
         // AdMob 초기화 후 첫 전면 광고를 미리 받아 둔다.
         MobileAds.initialize(this, initializationStatus -> loadInterstitial());
         // 인앱결제 클라이언트 연결 (첫 구매 때 기다리지 않도록 미리 붙여 둔다)
         initBilling();
+    }
+
+    // ------------------------------------------------------------------
+    // 음성 (한국어 TTS) — 게임의 "영~~ 차!! 장군!!", 초읽기 카운트다운
+    // ------------------------------------------------------------------
+
+    /** 네이티브 TTS 엔진을 초기화하고 한국어 음성을 설정한다. */
+    private void initTts() {
+        if (tts != null) return;
+        tts = new TextToSpeech(getApplicationContext(), status -> {
+            if (status != TextToSpeech.SUCCESS) {
+                Log.w(TAG, "TTS 초기화 실패: " + status);
+                return;
+            }
+            int lang = tts.setLanguage(Locale.KOREAN);
+            if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+                // 기기에 한국어 음성 데이터가 없으면 발화는 되지 않지만 앱은 그대로 동작해야 한다.
+                Log.w(TAG, "한국어 TTS 음성 데이터 없음: " + lang);
+            }
+            ttsReady = true;
+            Log.i(TAG, "TTS 준비됨 (한국어)");
+        });
+    }
+
+    /** UI 스레드에서 실제 발화. pitch/rate 는 TTS 엔진이 받는 범위로 잘라 넣는다. */
+    private void speakNow(String text, float pitch, float rate) {
+        if (text == null || text.trim().isEmpty()) return;
+        if (tts == null || !ttsReady) {
+            Log.w(TAG, "TTS 준비 전이라 발화를 건너뜀: " + text);
+            return;
+        }
+        try {
+            tts.setPitch(Math.max(0.25f, Math.min(2.0f, pitch)));
+            tts.setSpeechRate(Math.max(0.3f, Math.min(2.0f, rate)));
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jg_tts_" + System.currentTimeMillis());
+        } catch (Exception e) {
+            Log.w(TAG, "TTS 발화 실패: " + e.getMessage());
+        }
+    }
+
+    /** 게임(JavaScript)에서 호출하는 음성 다리. */
+    public static class AndroidTTS {
+        private final MainActivity activity;
+
+        AndroidTTS(MainActivity activity) {
+            this.activity = activity;
+        }
+
+        @JavascriptInterface
+        public void speak(final String text, final float pitch, final float rate) {
+            activity.runOnUiThread(() -> activity.speakNow(text, pitch, rate));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -421,6 +484,15 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {
+            }
+            tts = null;
+            ttsReady = false;
+        }
         if (billingClient != null) {
             try {
                 billingClient.endConnection();
@@ -431,6 +503,7 @@ public class MainActivity extends AppCompatActivity {
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidAds");
             webView.removeJavascriptInterface("AndroidBilling");
+            webView.removeJavascriptInterface("AndroidTTS");
             webView.destroy();
             webView = null;
         }

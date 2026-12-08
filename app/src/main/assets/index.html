@@ -811,6 +811,10 @@
   function speakKo(text, pitch = 1.0, rate = 1.05) {
     if (!soundOn) return;
     try {
+      if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+        window.AndroidTTS.speak(String(text), Number(pitch), Number(rate));
+        return;
+      }
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -2359,16 +2363,7 @@
       o.connect(g); g.connect(ctx.destination);
       o.start(t); o.stop(t + 0.4);
     }
-    if (!soundOn) return;
-    try {
-      if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance('영~~ 차! 한 수 쉼!!');
-      u.lang = 'ko-KR';
-      u.rate = 0.68;
-      u.pitch = 0.45;
-      window.speechSynthesis.speak(u);
-    } catch (_) {}
+    speakKo('영~~ 차! 한 수 쉼!!', 0.45, 0.68);
   }
 
   // --- 컨트롤 버튼 ---
