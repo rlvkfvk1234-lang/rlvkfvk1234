@@ -141,7 +141,7 @@
       <div id="myCouponBadge" style="background:#fef3c7; color:#b45309; border:1px solid #f59e0b; border-radius:99px; padding:4px 12px; font-size:12px; font-weight:800;">🎟️ 음식권 신청 0건</div>
     </div>
     <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
-      <button id="nickEditBtn" type="button" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:99px; padding:3px 10px; font-size:11px; font-weight:800; color:#334155; cursor:pointer;">👤 <span id="nickLabel">플레이어</span> · 변경</button>
+      <span id="nickEditBtn" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:99px; padding:3px 10px; font-size:11px; font-weight:800; color:#334155;">👤 <span id="nickLabel">플레이어</span></span>
       <span id="serverChip" style="display:none; background:#dcfce7; border:1px solid #4ade80; color:#15803d; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">🛰️ 서버 연결</span>
       <span id="offlineChip" style="display:none; background:#fef3c7; border:1px solid #fbbf24; color:#b45309; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">오프라인</span>
     </div>
@@ -222,7 +222,7 @@
 <div class="overlay" id="nickModal" style="z-index:40;">
   <div class="modal" style="max-width:340px;">
     <h2 id="nickTitle">👤 닉네임 정하기</h2>
-    <p id="nickDesc">랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있어요.</p>
+    <p id="nickDesc">랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있고, 한 번 정하면 바꿀 수 없어요.</p>
     <input id="nickInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="예: 돌성구1234" style="width:100%; box-sizing:border-box; padding:12px 14px; border:2px solid #7dd3fc; border-radius:12px; font-size:16px; font-weight:800; text-align:center; color:#0f172a; margin-bottom:8px;" />
     <div id="nickErr" style="min-height:16px; font-size:11px; font-weight:800; color:#dc2626; margin-bottom:8px;"></div>
     <button class="btn-play" id="nickSaveBtn" type="button">이 이름으로 시작</button>
@@ -947,21 +947,20 @@
     document.getElementById('couponModal').classList.remove('open');
   };
 
-  /* ── 닉네임: 최초 실행 시 정하고, 메뉴에서 바꿀 수 있다 ==================== */
+  /* ── 닉네임: 최초 실행 시 1회만 정하고 이후 변경 불가 ==================== */
   function suggestNick() {
     return '돌성구' + String(Math.floor(1000 + Math.random() * 9000));
   }
 
   function openNickModal(isFirst) {
-    document.getElementById('nickTitle').textContent = isFirst ? '👤 닉네임 정하기' : '👤 닉네임 바꾸기';
-    document.getElementById('nickDesc').textContent = isFirst
-      ? '랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있어요.'
-      : '바꾼 이름은 다음 판부터 랭킹에 반영돼요. (2~12자)';
+    if (nickname) return;
+    document.getElementById('nickTitle').textContent = '👤 닉네임 정하기';
+    document.getElementById('nickDesc').textContent = '랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있고, 한 번 정하면 바꿀 수 없어요.';
     const input = document.getElementById('nickInput');
-    input.value = nickname || suggestNick();
+    input.value = suggestNick();
     document.getElementById('nickErr').textContent = '';
-    document.getElementById('nickCancelBtn').style.display = isFirst ? 'none' : 'block';
-    document.getElementById('nickSaveBtn').textContent = isFirst ? '이 이름으로 시작' : '저장';
+    document.getElementById('nickCancelBtn').style.display = 'none';
+    document.getElementById('nickSaveBtn').textContent = '이 이름으로 시작';
     document.getElementById('nickModal').classList.add('open');
     setTimeout(() => { try { input.focus(); input.select(); } catch (_) {} }, 80);
   }
@@ -971,6 +970,7 @@
   }
 
   function saveNick() {
+    if (nickname) { closeNickModal(); return; }
     const input = document.getElementById('nickInput');
     const v = (input.value || '').replace(/\s+/g, ' ').trim();
     const err = document.getElementById('nickErr');
@@ -986,7 +986,6 @@
     updateWallet();
   }
 
-  document.getElementById('nickEditBtn').onclick = () => openNickModal(false);
   document.getElementById('nickSaveBtn').onclick = saveNick;
   document.getElementById('nickCancelBtn').onclick = closeNickModal;
   document.getElementById('nickInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveNick(); });
