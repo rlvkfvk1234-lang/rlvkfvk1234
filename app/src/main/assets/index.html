@@ -1618,6 +1618,7 @@
     }
 
     if (st.stuck) {
+      if (!st.balls[0]) resetBallOnPaddle();   // 공이 비어 있는데 stuck이면 무한 멈춤 → 다시 붙인다
       st.balls[0].x = st.paddle.x;
       st.balls[0].y = st.paddle.y - 14;
       return;
@@ -1759,7 +1760,11 @@
         st.shake = 10; vib(50);
         playPop(130, 0.18, 'sawtooth', 0.25);
         st.lives--;
-        if (st.lives <= 0) st.balls = [];
+        if (st.lives <= 0) {
+          stopLoop(); stopBgm(); vib(80);
+          finishRun('💥 게임 오버', '다시 도전하기');
+          return;
+        }
       } else if (hz.y > H + 20) st.hazards.splice(i, 1);
     }
 
@@ -2113,11 +2118,28 @@
     if (!running) return;
     const dt = Math.min(0.04, (now - lastT) / 1000);
     lastT = now;
-    update(dt);
-    draw();
+    // 한 프레임에서 예외가 나도 게임이 통째로 멈추지 않게 막는다.
+    try {
+      update(dt);
+      draw();
+    } catch (err) {
+      showCrash(err);
+    }
     // update 중에 광고가 바로 닫혀 startLoop()이 먼저 걸렸을 수 있다 → 그때는 또 걸지 않는다.
     if (running && rafId === 0) rafId = requestAnimationFrame(loop);
   }
+
+  let crashShown = false;
+  function showCrash(err) {
+    try { console.error('[돌성구]', err); } catch (_) {}
+    if (crashShown) return;
+    crashShown = true;
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fee2e2;color:#7f1d1d;font:700 11px/1.4 Pretendard,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #fca5a5;';
+    box.textContent = '오류: ' + ((err && err.message) || err);
+    document.body.appendChild(box);
+  }
+  window.addEventListener('error', e => showCrash(e.error || e.message));
   updateWallet();
   setNickLabel();
   document.getElementById('rankNote').textContent = POINT_RULES.rankFootnote();
