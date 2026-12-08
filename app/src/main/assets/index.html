@@ -270,11 +270,11 @@
   let myPoints = Number(localStorage.getItem('dolseonggu_points') || 0);
   let top5 = JSON.parse(localStorage.getItem('brick_breaker_top5') || '[]');
   // 음식권 기프티콘 3종 — 서버 request_coupon 의 p_item 코드(chicken/burger/pizza)와 1:1.
-  // points = 필요 포인트, krw = 참고 실가(작게만 표기). 브랜드·메뉴가 바뀌면 이 표만 고친다.
+  // points = 필요 포인트, krw = 참고 실결제가(11번가 구매가, 작게만 표기). 브랜드·메뉴가 바뀌면 이 표만 고친다.
   // note = 그 음식권에만 해당하는 교환 안내(카드·신청 창에 함께 보여 준다).
   const COUPON_ITEMS = [
-    { code: 'chicken', emoji: '🍗', brand: '네네치킨', menu: '후라이드 세트', desc: '후라이드 + 콜라 1.25L', points: 17600, krw: 19570 },
-    { code: 'burger',  emoji: '🍔', brand: '롯데리아', menu: '불고기세트', desc: '리아 불고기 + 감자 + 콜라', points: 6400,  krw: 7120 },
+    { code: 'chicken', emoji: '🍗', brand: '네네치킨', menu: '후라이드 세트', desc: '후라이드 + 콜라 1.25L', points: 17600, krw: 22500 },
+    { code: 'burger',  emoji: '🍔', brand: '롯데리아', menu: '불고기세트', desc: '리아 불고기 + 감자 + 콜라', points: 6400,  krw: 7500 },
     { code: 'pizza',   emoji: '🍕', brand: '도미노', menu: '포테이토 L + 콜라 세트', desc: '피자 L + 콜라 포함', points: 25800, krw: 28710,
       note: '도미노는 매장 방문 교환이 안 돼요. 쿠폰번호를 도미노피자 홈페이지·앱에 입력해 포장 주문하시면 됩니다.' }
   ];
