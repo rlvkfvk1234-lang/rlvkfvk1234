@@ -193,7 +193,7 @@
     <div id="couponPickTitle" style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🍗 음식권 고르기 · 원하는 메뉴를 눌러 주세요</div>
     <div id="couponTiers" style="display:flex; flex-direction:column; gap:7px; margin-bottom:12px;"></div>
     <div style="font-size:12px; font-weight:900; color:#0f172a; margin-bottom:6px;">🎟️ 내 신청 <span id="couponOwned">0</span>건</div>
-    <div id="couponRuleNote" style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">모은 포인트로 치킨·햄버거·피자 기프티콘을 신청해요. 지급되면 쿠폰함에 쿠폰번호가 떠요 · 그 번호를 매장에서 제시하면 교환돼요 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.</div>
+    <div id="couponRuleNote" style="font-size:10px; color:#64748b; margin-bottom:6px; line-height:1.45;">모은 포인트로 치킨·햄버거·피자 기프티콘을 신청해요. 지급되면 쿠폰함에 쿠폰번호가 떠요 · 치킨·햄버거는 매장에서 번호를 제시하고, 피자는 도미노피자 홈페이지·앱에 번호를 입력해 포장 주문해요 · 한 번에 한 건씩 접수되고, 관리자 확인 후 지급됩니다.</div>
     <div id="couponList" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12px;"></div>
     <div id="couponStoreNote" style="margin-top:8px; font-size:10px; color:#94a3b8; text-align:center;">신청 내역은 서버에 접수되고, 관리자 확인 후 순차 지급됩니다. 지급되면 위 쿠폰함에 쿠폰번호가 떠요.</div>
     <div id="deviceLine" style="margin-top:4px; font-size:9px; color:#cbd5e1; text-align:center; letter-spacing:0.4px;"></div>
@@ -210,8 +210,9 @@
     <div id="payoutSummary" style="font-size:12px; font-weight:800; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:8px 10px; margin-bottom:10px; line-height:1.5;"></div>
     <label for="payoutContact" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">연락처 (전화번호 또는 카톡 닉네임)</label>
     <input id="payoutContact" type="text" maxlength="40" autocomplete="off" placeholder="예: 010-0000-0000 / 카톡 abc123" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
-    <label for="payoutStore" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;">교환할 매장(지점) <span style="color:#dc2626; font-size:10px;">필수</span></label>
+    <label for="payoutStore" style="font-size:12px; font-weight:800; color:#0f172a; display:block; margin-bottom:4px;"><span id="payoutStoreLabel">교환할 매장(지점)</span> <span style="color:#dc2626; font-size:10px;">필수</span></label>
     <input id="payoutStore" type="text" maxlength="60" autocomplete="off" placeholder="예: 네네치킨 강남점 (교환 가능한 지점)" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; margin-bottom:8px;" />
+    <div id="payoutItemNote" style="display:none; font-size:11px; font-weight:800; color:#b45309; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:8px 10px; margin-bottom:10px; line-height:1.5;"></div>
     <div id="payoutNote" style="font-size:11px; color:#64748b; line-height:1.55; margin-bottom:12px;">🎁 기프티콘으로 대신 사 드리고, 지급되면 쿠폰함에 쿠폰번호가 떠요. 그 번호를 제시할 <b>매장(지점) 이름</b>을 적어 주세요. 입력한 연락처와 지점 이름은 지급 처리용으로 서버에 저장됩니다.</div>
     <button id="payoutSubmitBtn" class="btn-play" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);">음식권 신청하기</button>
   </div>
@@ -270,10 +271,12 @@
   let top5 = JSON.parse(localStorage.getItem('brick_breaker_top5') || '[]');
   // 음식권 기프티콘 3종 — 서버 request_coupon 의 p_item 코드(chicken/burger/pizza)와 1:1.
   // points = 필요 포인트, krw = 참고 실가(작게만 표기). 브랜드·메뉴가 바뀌면 이 표만 고친다.
+  // note = 그 음식권에만 해당하는 교환 안내(카드·신청 창에 함께 보여 준다).
   const COUPON_ITEMS = [
     { code: 'chicken', emoji: '🍗', brand: '네네치킨', menu: '후라이드 세트', desc: '후라이드 + 콜라 1.25L', points: 17600, krw: 19570 },
     { code: 'burger',  emoji: '🍔', brand: '롯데리아', menu: '불고기세트', desc: '리아 불고기 + 감자 + 콜라', points: 6400,  krw: 7120 },
-    { code: 'pizza',   emoji: '🍕', brand: '도미노', menu: '포테이토 L + 콜라 세트', desc: '피자 L + 콜라 포함', points: 22100, krw: 24610 }
+    { code: 'pizza',   emoji: '🍕', brand: '도미노', menu: '포테이토 L + 콜라 세트', desc: '피자 L + 콜라 포함', points: 25800, krw: 28710,
+      note: '도미노는 매장 방문 교환이 안 돼요. 쿠폰번호를 도미노피자 홈페이지·앱에 입력해 포장 주문하시면 됩니다.' }
   ];
   COUPON_ITEMS.forEach(t => { t.name = `${t.brand} ${t.menu}`; });
   function fmtP(n) { return Number(n).toLocaleString('ko-KR'); }
@@ -346,7 +349,7 @@
     },
     // 쿠폰함 안내
     couponNote() {
-      return '모은 포인트로 치킨·햄버거·피자 기프티콘을 신청해요. 지급되면 쿠폰함에 쿠폰번호가 떠요 · 그 번호를 매장에서 제시하면 교환돼요 · 포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 신청은 매일 21:00~23:00.';
+      return '모은 포인트로 치킨·햄버거·피자 기프티콘을 신청해요. 지급되면 쿠폰함에 쿠폰번호가 떠요 · 치킨·햄버거는 매장에서 번호를 제시하고, 피자는 도미노피자 홈페이지·앱에 번호를 입력해 포장 주문해요 · 포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 신청은 매일 21:00~23:00.';
     }
   };
 
@@ -652,6 +655,7 @@
           </div>
           <span style="font-size:9px; font-weight:800; opacity:0.95; flex:0 0 auto;">${sub}</span>
         </div>
+        ${t.note ? `<div style="margin-top:5px; font-size:8.5px; font-weight:800; line-height:1.4; word-break:keep-all; opacity:0.85;">📌 ${t.note}</div>` : ''}
       </button>`;
     }).join('');
     box.querySelectorAll('.coupon-item').forEach(btn => {
@@ -683,7 +687,7 @@
   }
 
   // 지급 완료 건의 쿠폰번호 영역. 번호가 아직 없으면 '번호 준비 중'만 보여 준다.
-  function couponTicketHtml(code, img, store) {
+  function couponTicketHtml(code, img, store, itemCode) {
     if (!code) {
       return '<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:#f1f5f9; border:1px dashed #cbd5e1; font-size:11px; font-weight:800; color:#475569;">지급 완료 · 번호 준비 중</div>';
     }
@@ -693,7 +697,7 @@
               <b style="font-family:'JetBrains Mono',monospace; font-size:19px; letter-spacing:0.08em; color:#0f172a; word-break:break-all; user-select:all; -webkit-user-select:all;">${esc(code)}</b>
               <button class="coupon-copy" data-code="${esc(code)}" style="border:none; border-radius:8px; padding:6px 10px; background:#15803d; color:#fff; font-size:10.5px; font-weight:900; cursor:pointer;">번호 복사</button>
             </div>
-            <div style="font-size:10px; font-weight:800; color:#334155; margin-top:6px; line-height:1.4;">매장에서 이 번호(바코드)를 제시하세요${store ? ` · 지점: ${esc(store)}` : ''}</div>
+            <div style="font-size:10px; font-weight:800; color:#334155; margin-top:6px; line-height:1.4;">${String(itemCode) === 'pizza' ? '도미노피자 홈페이지·앱에서 이 번호를 입력해 포장 주문하세요' : '매장에서 이 번호(바코드)를 제시하세요'}${store ? ` · 지점: ${esc(store)}` : ''}</div>
             ${img ? `<img class="coupon-gift-img" src="${esc(img)}" alt="쿠폰 이미지" style="display:block; max-width:100%; margin-top:8px; border-radius:8px;">` : ''}
           </div>`;
   }
@@ -730,7 +734,7 @@
             <span style="font-weight:900; font-size:12.5px; color:#b45309; word-break:keep-all;">${it.emoji} ${esc(it.name)}</span>${badge}
           </div>
           <div style="font-size:10px; color:#64748b; margin-top:2px;">${used ? fmtP(used) + 'P 사용 · ' : ''}${no}${when ? ' · ' + when : ''}</div>
-          ${st === 'paid' ? couponTicketHtml(code, img, store) : ''}
+          ${st === 'paid' ? couponTicketHtml(code, img, store, it.code) : ''}
         </div>
       </div>`;
     }).join('');
@@ -772,7 +776,17 @@
     const input = document.getElementById('payoutContact');
     input.value = lastContact;
     const store = document.getElementById('payoutStore');
-    if (store) store.value = lastStore;
+    if (store) {
+      store.value = lastStore;
+      store.placeholder = it.code === 'pizza' ? '예: 도미노피자 강남점 (받으실 지점)' : '예: 네네치킨 강남점 (교환 가능한 지점)';
+    }
+    const storeLabel = document.getElementById('payoutStoreLabel');
+    if (storeLabel) storeLabel.textContent = it.code === 'pizza' ? '받으실 도미노 매장(지점)' : '교환할 매장(지점)';
+    const itemNote = document.getElementById('payoutItemNote');
+    if (itemNote) {
+      itemNote.textContent = it.note ? '📌 ' + it.note : '';
+      itemNote.style.display = it.note ? 'block' : 'none';
+    }
     const btn = document.getElementById('payoutSubmitBtn');
     btn.textContent = '음식권 신청하기';
     btn.disabled = false;
