@@ -145,7 +145,7 @@
       <span id="serverChip" style="display:none; background:#dcfce7; border:1px solid #4ade80; color:#15803d; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">🛰️ 서버 연결</span>
       <span id="offlineChip" style="display:none; background:#fef3c7; border:1px solid #fbbf24; color:#b45309; border-radius:99px; padding:3px 9px; font-size:11px; font-weight:800;">오프라인</span>
     </div>
-    <div id="menuRuleLine" style="font-size:10px; color:#64748b; margin-bottom:10px; line-height:1.5;">🕘 쿠폰 신청은 매일 <b>21:00~23:00</b> · 랭킹은 매일 <b>저녁 8시</b>에 초기화 (포인트는 그대로)</div>
+    <div id="menuRuleLine" style="font-size:10px; color:#64748b; margin-bottom:10px; line-height:1.5;">🕘 쿠폰 신청은 매일 <b>21:00~23:00</b> · 포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 랭킹은 <b>저녁 8시</b> 초기화</div>
     <div style="display:flex; gap:6px; margin-bottom:10px;">
       <button id="exchangeBtn" style="flex:1; padding:9px 6px; border:none; border-radius:11px; background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 4px 12px rgba(245,158,11,0.35);">🎟️ 쿠폰 신청</button>
       <button id="couponBoxBtn" style="flex:0 0 84px; padding:9px 4px; border:1px solid #fbbf24; border-radius:11px; background:#fffbeb; color:#b45309; font-size:13px; font-weight:900; cursor:pointer;">쿠폰함</button>
@@ -236,7 +236,7 @@
     </div>
     <div style="font-size:11px; color:#64748b; margin-bottom:10px;">
       1~5등 <b>500P</b> · 6~10등 <b>300P</b> · 11~20등 <b>100P</b><br>
-      <span style="color:#b45309; font-weight:800;">등수 포인트가 판마다 쌓여요 · 1,000원 쿠폰 = 2,000P 🎟️</span>
+      <span style="color:#b45309; font-weight:800;">포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 1,000원 쿠폰 = 2,000P 🎟️</span>
     </div>
     <div id="rankList" style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; font-size:12px;"></div>
     <div id="rankNote" style="margin-top:8px; font-size:10px; color:#94a3b8; line-height:1.5; text-align:center;"></div>
@@ -330,22 +330,20 @@
       if (r <= 20) return 100;
       return 0;
     },
-    // 결과 화면에 붙는 꼬리말 (이번 판 적립 + 잔액)
+    // 결과 화면에 붙는 꼬리말 (오늘 첫 기록 갱신에만 500P 적립)
     resultTail(rank, awarded, balance) {
       const p = Math.max(0, Number(awarded) || 0);
       const b = Math.max(0, Number(balance) || 0);
-      const awardTxt = p > 0
-        ? `<b style="color:#15803d">+${fmtP(p)}P 적립</b>`
-        : '0P (순위권 밖)';
-      return ` · ${awardTxt} · 잔액 ${fmtP(b)}P`;
+      if (p > 0) return ` · <b style="color:#15803d">+${fmtP(p)}P 적립</b> · 잔액 ${fmtP(b)}P`;
+      return ` · 잔액 ${fmtP(b)}P`;
     },
     // 랭킹 화면 하단 한 줄
     rankFootnote() {
-      return '등수 포인트는 판마다 차곡차곡 쌓이고, 랭킹은 매일 저녁 8시(20:00)에 초기화돼요 (포인트는 그대로). 쿠폰 신청은 21:00~23:00.';
+      return '포인트는 하루 한 번, 최고 기록을 세울 때 적립돼요. 랭킹은 매일 저녁 8시(20:00)에 초기화.';
     },
     // 쿠폰함 안내
     couponNote() {
-      return '모은 포인트로 금액권 쿠폰을 신청해요. 2P = 1원 · 신청은 매일 21:00~23:00, 한 번에 한 건. 관리자 확인 후 지급됩니다.';
+      return '모은 포인트로 금액권 쿠폰을 신청해요. 2P = 1원 · 포인트는 하루 한 번, 최고 기록을 세울 때 적립 · 신청은 매일 21:00~23:00.';
     }
   };
 
@@ -877,8 +875,7 @@
     localStorage.setItem('brick_breaker_top5', JSON.stringify(top5));
     renderTop5();
 
-    const { rank: localRank, prize: localPrize } = getLiveRanking(score);
-    const localDesc = `${congrats ? '축하합니다! ' : ''}최종 ${score.toLocaleString()}점 · ${localRank}위 (+${fmtP(localPrize)}P 적립 · 잔액 ${fmtP(myPoints + localPrize)}P)`;
+    const { rank: localRank } = getLiveRanking(score);
 
     document.getElementById('menuTitle').textContent = title;
     document.getElementById('startBtn').textContent = btnText;
@@ -886,8 +883,9 @@
     document.getElementById('menuModal').classList.add('open');
 
     if (!apiReady()) {
-      addLocalPrize(localPrize);
-      desc.textContent = localDesc;
+      const aw = awardDemo(score);
+      desc.textContent = `${congrats ? '축하합니다! ' : ''}최종 ${score.toLocaleString()}점 · ${localRank}위` +
+        POINT_RULES.resultTail(localRank, aw, myPoints);
       updateWallet();
       return;
     }
@@ -897,8 +895,9 @@
     submitRun(score, stage).then(r => {
       if (!r) {
         // 서버가 안 되면 조용히 로컬(데모) 계산으로 넘어가고 작게 '오프라인'만 남긴다
-        addLocalPrize(localPrize);
-        desc.textContent = `${localDesc} · 오프라인`;
+        const aw = awardDemo(score);
+        desc.textContent = `${congrats ? '축하합니다! ' : ''}최종 ${score.toLocaleString()}점 · ${localRank}위` +
+          POINT_RULES.resultTail(localRank, aw, myPoints) + ' · 오프라인';
         updateWallet();
         return;
       }
@@ -917,11 +916,35 @@
     });
   }
 
-  function addLocalPrize(p) {
-    if (p > 0) {
-      myPoints += p;
-      localStorage.setItem('dolseonggu_points', String(myPoints));
+  // 데모(오프라인) 모드도 같은 규칙: 그날(20:00 기준) 최고 기록을 세울 때 한 번만 적립
+  function demoPeriod() {
+    const d = new Date(Date.now() + 9 * 3600 * 1000 - 20 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+  function readDaily() {
+    const period = demoPeriod();
+    try {
+      const v = JSON.parse(localStorage.getItem('dolseonggu_daily') || '{}');
+      if (!v || v.period !== period) return { period, best: 0, awardedToday: false };
+      return { period, best: Number(v.best) || 0, awardedToday: !!v.awardedToday };
+    } catch (_) {
+      return { period, best: 0, awardedToday: false };
     }
+  }
+  function awardDemo(score) {
+    const d = readDaily();
+    let awarded = 0;
+    const { rank } = getLiveRanking(score);
+    const prize = getPrize(rank);
+    if (score > 0 && score > d.best && !d.awardedToday && prize > 0) {
+      awarded = prize;
+      myPoints += prize;
+      localStorage.setItem('dolseonggu_points', String(myPoints));
+      d.awardedToday = true;
+    }
+    if (score > d.best) d.best = score;
+    localStorage.setItem('dolseonggu_daily', JSON.stringify(d));
+    return awarded;
   }
 
   function renderRankModalLocal() {
