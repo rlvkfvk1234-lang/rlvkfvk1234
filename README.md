@@ -1,0 +1,29 @@
+# 장기 노(로)가다 — Android
+
+`janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
+
+- 패키지: `com.kimwansu.jangginorogada`
+- 버전: versionCode `1` / versionName `1.0.0`
+- minSdk 24 / targetSdk 36 / compileSdk 36
+- 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~6208349848`, 단위 `.../4975159228`)
+- 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
+- 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사
+
+## 빌드
+
+`main`의 `Build AAB` 워크플로(`.github/workflows/main.yml`)를 이 브랜치 ref로 수동 실행합니다.
+(워크플로 파일은 `main` 것을 그대로 쓰고, 이 브랜치 루트가 곧 앱 프로젝트이므로 `gradle bundleRelease assembleDebug` 가 이 앱을 빌드합니다.)
+
+```
+gh workflow run main.yml -R rlvkfvk1234-lang/rlvkfvk1234 --ref janggi-android
+```
+
+로컬 빌드:
+
+```
+gradle bundleRelease assembleDebug assembleRelease
+```
+
+## 서명
+
+업로드용 AAB는 빌드 산출물을 업로드 키스토어(`CN=Kim Wansu`, alias `dolseonggu`)로 `jarsigner` 서명해 만듭니다.
