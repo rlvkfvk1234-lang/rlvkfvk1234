@@ -273,8 +273,8 @@
   const COUPON_ITEMS = [
     { code: 'chicken', emoji: '🍗', brand: '네네치킨', menu: '후라이드 세트', desc: '후라이드 + 콜라 1.25L', points: 20700, krw: 23000 },
     { code: 'burger',  emoji: '🍔', brand: '롯데리아', menu: '불고기세트', desc: '리아 불고기 + 감자 + 콜라', points: 6700, krw: 7500 },
-    { code: 'pizza',   emoji: '🍕', brand: '도미노', menu: '포테이토 L + 콜라', desc: '포테이토 L + 콜라 세트', points: 27100, krw: 30200 },
-    { code: 'jokbal',  emoji: '🐷', brand: '장충동왕족발보쌈', menu: '족발 소 + 쟁반국수', desc: '족발 소 + 쟁반국수 세트', points: 34200, krw: 38000 }
+    { code: 'pizza',   emoji: '🍕', brand: '도미노', menu: '포테이토 L + 콜라 세트', desc: '피자 L + 콜라 포함', points: 27100, krw: 30200 },
+    { code: 'jokbal',  emoji: '🐷', brand: '장충동왕족발보쌈', menu: '족발 소 + 쟁반국수', desc: '족발 소 + 쟁반국수', points: 34200, krw: 38000 }
   ];
   COUPON_ITEMS.forEach(t => { t.name = `${t.brand} ${t.menu}`; });
   function fmtP(n) { return Number(n).toLocaleString('ko-KR'); }
