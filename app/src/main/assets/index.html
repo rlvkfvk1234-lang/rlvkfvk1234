@@ -795,6 +795,80 @@
     ns.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
     ns.start(t);
   }
+  let enterSoundPlayed = false;
+  function playEnterApp() {
+    const ctx = getCtx();
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      ctx.resume().then(() => {
+        if (!enterSoundPlayed && ctx.state === 'running') playEnterApp();
+      }).catch(() => {});
+      return;
+    }
+    if (enterSoundPlayed) return;
+    enterSoundPlayed = true;
+    const t = ctx.currentTime + 0.02;
+    // "뜨르르른~" 맑은 전통 5음 아르페지오
+    const notes = [293.66, 329.63, 392.00, 440.00, 587.33]; // D4 E4 G4 A4 D5
+    notes.forEach((freq, idx) => {
+      const start = t + idx * 0.065;
+      const dur = idx === notes.length - 1 ? 0.65 : 0.24;
+      const o = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o2.type = 'sine';
+      o.frequency.setValueAtTime(freq, start);
+      o2.frequency.setValueAtTime(freq * 2, start);
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(idx === notes.length - 1 ? 0.24 : 0.16, start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.05, start);
+      g2.gain.exponentialRampToValueAtTime(0.001, start + dur * 0.6);
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(ctx.destination);
+      o.start(start); o.stop(start + dur + 0.02);
+      o2.start(start); o2.stop(start + dur + 0.02);
+    });
+  }
+  function playSlidingDoor() {
+    const ctx = getCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    // 1) 한옥 나무 미닫이문 레일 마찰음 ("드르르륵-")
+    const dur = 0.44;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const p = i / data.length;
+      const rattle = 0.6 + 0.4 * Math.sin(p * Math.PI * 26); // 문지방 나무 홈 덜컹거림
+      const env = Math.sin(Math.min(1, p * 4) * Math.PI * 0.5) * Math.pow(1 - p * 0.35, 1.1);
+      data[i] = (Math.random() * 2 - 1) * rattle * env;
+    }
+    const ns = ctx.createBufferSource();
+    ns.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(640, t);
+    bp.frequency.exponentialRampToValueAtTime(320, t + dur);
+    bp.Q.value = 1.6;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.38, t);
+    ng.gain.exponentialRampToValueAtTime(0.08, t + dur);
+    ns.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+    ns.start(t);
+    // 2) 문설주에 닿아 멈추는 나무 "탁!" 소리
+    const stopT = t + 0.41;
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(185, stopT);
+    thud.frequency.exponentialRampToValueAtTime(62, stopT + 0.09);
+    tg.gain.setValueAtTime(0.42, stopT);
+    tg.gain.exponentialRampToValueAtTime(0.001, stopT + 0.11);
+    thud.connect(tg); tg.connect(ctx.destination);
+    thud.start(stopT); thud.stop(stopT + 0.12);
+  }
   function playTick() {
     const ctx = getCtx();
     if (!ctx) return;
@@ -3033,6 +3107,7 @@
     hanSetup = bot.setup;
     roomId = null;
     initBoard();
+    playSlidingDoor();
     showBanner('대국 시작!');
   }
 
@@ -3084,6 +3159,7 @@
       choSetup = room.cho_setup || 'msms';
       hanSetup = room.han_setup || 'msms';
       initBoard();
+      playSlidingDoor();
       startRoomPolling();
       showBanner('매칭 성사!');
       return;
@@ -3107,6 +3183,7 @@
           choSetup = polled.cho_setup || choSetup;
           hanSetup = polled.han_setup || 'msms';
           initBoard();
+          playSlidingDoor();
           startRoomPolling();
           showBanner('매칭 성사!');
           return;
@@ -3165,6 +3242,7 @@
     byoSec = { [CHO]: 30, [HAN]: 30 };
     document.getElementById('lobbyView').classList.remove('open');
     document.getElementById('endModal').classList.remove('open');
+    playSlidingDoor();
     // 초기 수순 일부 전개
     for (let i = 0; i < Math.min(8, Math.floor((m.moves || 12) / 2)); i++) {
       const mv = bestAIMove(board, turn, 1);
@@ -3317,6 +3395,10 @@
   initBoard();
   resizeCanvas();
   tryRestoreActiveGame();
+  playEnterApp();
+  window.addEventListener('pointerdown', () => {
+    if (!enterSoundPlayed) playEnterApp();
+  }, { once: true });
 })();
 </script>
 </body>
