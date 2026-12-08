@@ -17,7 +17,7 @@
         <!-- AdMob 앱 ID (없으면 SDK 초기화 시 앱이 비정상 종료됨) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-8350312636758479~6208349848" />
+            android:value="ca-app-pub-8350312636758479~1070190349" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

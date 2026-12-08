@@ -52,7 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "JanggiApp";
 
     /** AdMob 전면 광고 단위 ID */
-    private static final String INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-8350312636758479/4975159228";
+    private static final String INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-8350312636758479/5169217450";
     /** 광고 로드 실패 후 재시도 간격 (ms) */
     private static final long RETRY_DELAY_MS = 20_000L;
     /** 결제 서비스 연결 대기 한도 (ms) */
