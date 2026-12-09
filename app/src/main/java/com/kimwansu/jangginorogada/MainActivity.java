@@ -164,10 +164,10 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         try {
-            // pitch 하한 0.15 / rate 상한 3.0: 게임이 보내는 굵은 저음(pitch 0.15)·4배속(rate 2.4)을
-            // 엔진이 잘라 먹지 않도록 범위를 넓혀 둔다.
-            tts.setPitch(Math.max(0.15f, Math.min(2.0f, pitch)));
-            tts.setSpeechRate(Math.max(0.3f, Math.min(3.0f, rate)));
+            // 0.25 미만 / 2.0 초과는 삼성·구글 TTS 엔진이 아예 무음으로 처리하는 경우가 있어
+            // 1.0.4 에서 검증된 안전 범위로 잘라 넣는다.
+            tts.setPitch(Math.max(0.25f, Math.min(2.0f, pitch)));
+            tts.setSpeechRate(Math.max(0.3f, Math.min(2.0f, rate)));
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jg_tts_" + System.currentTimeMillis());
         } catch (Exception e) {
             Log.w(TAG, "TTS 발화 실패: " + e.getMessage());
@@ -211,19 +211,22 @@ public class MainActivity extends AppCompatActivity {
         playPcm(synthSlidingDoor());
     }
 
-    /** 16비트 모노 PCM 을 AudioTrack(USAGE_GAME / CONTENT_TYPE_SONIFICATION) 으로 재생한다. */
+    /**
+     * 16비트 모노 PCM 을 AudioTrack(USAGE_MEDIA / CONTENT_TYPE_MUSIC) 으로 재생한다.
+     * 삼성 게임 부스터·사운드 어시스턴트 등이 USAGE_GAME 을 무음 처리하는 경우가 있어
+     * 가장 호환성이 높은 미디어 속성 + MODE_STREAM(재생 먼저, 스트리밍 write)으로 낸다.
+     */
     private void playPcm(final short[] pcm) {
         new Thread(() -> {
             AudioTrack track = null;
             try {
-                final int bytes = pcm.length * 2;
                 int minBuf = AudioTrack.getMinBufferSize(SAMPLE_RATE,
                         AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                int bufSize = Math.max(minBuf > 0 ? minBuf : bytes, bytes);
+                int bufSize = Math.max((minBuf > 0 ? minBuf : 0) * 2, 8192);
                 track = new AudioTrack.Builder()
                         .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_GAME)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                                 .build())
                         .setAudioFormat(new AudioFormat.Builder()
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -231,22 +234,25 @@ public class MainActivity extends AppCompatActivity {
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                                 .build())
                         .setBufferSizeInBytes(bufSize)
-                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
                         .build();
                 if (track.getState() != AudioTrack.STATE_INITIALIZED) {
                     Log.w(TAG, "효과음 AudioTrack 초기화 실패");
                     track.release();
                     return;
                 }
-                int written = track.write(pcm, 0, pcm.length);
-                if (written <= 0) {
-                    Log.w(TAG, "효과음 AudioTrack write 실패: " + written);
-                    track.release();
-                    return;
-                }
                 track.setVolume(1.0f);
                 track.play();
-                // 재생이 끝날 때까지 기다렸다가 정리한다(MODE_STATIC 은 다 재생되면 멈춘다).
+                int offset = 0;
+                while (offset < pcm.length) {
+                    int written = track.write(pcm, offset, pcm.length - offset);
+                    if (written <= 0) {
+                        Log.w(TAG, "효과음 AudioTrack write 실패: " + written);
+                        break;
+                    }
+                    offset += written;
+                }
+                // 재생이 끝날 때까지 기다렸다가 정리한다.
                 Thread.sleep((long) (1000.0 * pcm.length / SAMPLE_RATE) + 400L);
             } catch (Exception e) {
                 Log.w(TAG, "효과음 재생 실패: " + e.getMessage());
