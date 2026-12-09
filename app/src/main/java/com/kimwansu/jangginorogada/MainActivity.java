@@ -46,6 +46,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -89,6 +90,8 @@ public class MainActivity extends AppCompatActivity {
     private int sfxElephantId;  // 상(E) — 가장 묵직한 원목 "쿵!"
     private int sfxHorseId;     // 마(H) — 묵직한 나무 보드 타격
     private int sfxBombId;      // 장군 · 멍군 — 손이 판을 내리치는 강타
+    /** 로드가 끝난 사운드 id. 로드 전에 play() 를 불러도 조용히 넘어가도록 확인한다. */
+    private final Set<Integer> loadedSfxIds = Collections.synchronizedSet(new HashSet<>());
 
     // ---- 광고 ----
     private InterstitialAd interstitialAd;
@@ -293,7 +296,9 @@ public class MainActivity extends AppCompatActivity {
                     .setAudioAttributes(attrs)
                     .build();
             soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
-                if (status != 0) {
+                if (status == 0) {
+                    loadedSfxIds.add(sampleId);
+                } else {
                     Log.w(TAG, "효과음 로드 실패: id=" + sampleId + ", status=" + status);
                 }
             });
@@ -317,8 +322,15 @@ public class MainActivity extends AppCompatActivity {
     private void playSfx(int soundId, int priority, float rate) {
         SoundPool pool = soundPool;
         if (pool == null || soundId == 0) return;
+        if (!loadedSfxIds.contains(soundId)) {
+            // 아직 디코딩이 끝나지 않은 사운드 — play() 가 0 을 돌려주고 조용히 지나가므로 건너뛴다.
+            Log.d(TAG, "효과음 로드 전 재생 요청 무시: id=" + soundId);
+            return;
+        }
         try {
-            pool.play(soundId, 1.0f, 1.0f, priority, 0, rate);
+            if (pool.play(soundId, 1.0f, 1.0f, priority, 0, rate) == 0) {
+                Log.d(TAG, "효과음 stream 없음: id=" + soundId);
+            }
         } catch (Throwable t) {
             Log.w(TAG, "효과음 재생 실패: " + t.getMessage());
         }
@@ -912,6 +924,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (soundPool != null) soundPool.autoResume();
         resumeWebContent();
     }
 
@@ -923,13 +936,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        if (soundPool != null) soundPool.autoResume();
-        if (webView != null) webView.onResume();
-    }
-
-    @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (soundPool != null) {
@@ -938,6 +944,7 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
             soundPool = null;
+            loadedSfxIds.clear();
         }
         if (tts != null) {
             try {
