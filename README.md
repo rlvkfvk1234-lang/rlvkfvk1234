@@ -3,7 +3,7 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `15` / versionName `1.0.14`
+- 버전: versionCode `16` / versionName `1.0.15`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
@@ -19,6 +19,7 @@
     | 마(H) | `res/raw/sfx_horse.mp3` | 0.95 | 묵직한 나무 보드 타격 |
     | 장군·멍군 | `res/raw/sfx_bomb.mp3` | 0.85 | 손이 판을 내리치는 강타 "쾅!" |
   - 음원 출처: `downloads/janggi-sfx/` 의 실제 녹음(무료 CC0) — `sfx_slide_trimmed.mp3`(원본 `fs_801350` 나무판 미끄러짐), `fs_670316`(Wood Knock Clean Close), `fs_536768`, `fs_506718`, `fs_449955`. 앱에 넣을 때 앞뒤 무음을 자르고(상 108ms 등) 40Hz 하이패스·페이드 후 **30ms 최대 RMS 기준 -13.5dBFS(미끄러짐 -14.5dBFS, 폭탄 -6dBFS)로 음량을 맞춰** 넣었다(원본 피크 편차 15dB → 기기에서 기물별 음량이 튀지 않게).
+  - **1.0.15 성우 음성 4종 교체**: `'영차, 장군!'`·`'영차, 멍군!'`·`'영차, 한 수 쉼!'`·`'이동 불가!'` 를 기기 TTS 대신 **실제 성우 녹음 MP3**(`res/raw/sfx_voice_check|meong|pass|invalid.mp3`)로 재생한다. `SoundPool` 의 `maxStreams` 를 8 로 올리고 4개를 `initSoundPool()` 에서 함께 미리 로드하며, `AndroidAudio.playVoice(kind)` 가 `loadedSfxIds` 확인 후 `play(id, 1.0f, 1.0f, 3, 0, 1.0f)` 로 낸다. TTS(`initTts`)는 초읽기 10~1초용으로 그대로 남는다.
   - 1.0.13 추가: `playClack(pieceType)` — 기물별 **리얼 나무 착수음**을 네이티브에서 합성한다(사인·삼각파 없음, 짧은 노이즈 임펄스 + 2차 목재 공명 + DC 제거).
   - `playEnter()`: **가야금·어쿠스틱 현악 화음**(Karplus-Strong 발현 모델, D4·F#4·D5·E5 를 0.11초 간격으로, 약 1.45초). 딜레이 버퍼 길이 N = SR/freq 를 저역 통과 노이즈(DC 제거)로 채우고 `0.996` 감쇠 + 인접 샘플 평균으로 울린다. 삼각파 오실레이터 아르페지오(1.0.7 이전)는 전자음이라 걷어냈다. `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
   - `playSlidingDoor()`: 대국실 입장 한옥 나무 미닫이문 "드르르륵- 탁!" (0~0.42초 레일 마찰 노이즈 밴드패스 640→320Hz + 0.42초 지점 문설주 타격 185→62Hz).

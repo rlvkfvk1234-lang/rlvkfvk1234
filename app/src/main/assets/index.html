@@ -1091,10 +1091,16 @@
     if (!ctx) return;
     const t = ctx.currentTime;
     if (kind === 'check') {
+      if (soundOn && window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
+        try { window.AndroidAudio.playVoice('check'); return; } catch (_) {}
+      }
       speakKo('영차, 장군!', 0.58, 1.0);
       return;
     }
     if (kind === 'meong') {
+      if (soundOn && window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
+        try { window.AndroidAudio.playVoice('meong'); return; } catch (_) {}
+      }
       speakKo('영차, 멍군!', 0.58, 1.0);
       return;
     }
@@ -2632,9 +2638,17 @@
   });
 
   function playInvalidMove() {
-    speakKo('이동 불가!', 0.58, 1.0);
+    if (!soundOn) return;
+    if (window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
+      try { window.AndroidAudio.playVoice('invalid'); return; } catch (_) {}
+    }
+    speakKo('이동이 불가능합니다.', 0.58, 1.0);
   }
   function playYoungCha() {
+    if (!soundOn) return;
+    if (window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
+      try { window.AndroidAudio.playVoice('pass'); return; } catch (_) {}
+    }
     speakKo('영차, 한 수 쉼!', 0.58, 1.0);
   }
 

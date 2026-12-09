@@ -90,6 +90,10 @@ public class MainActivity extends AppCompatActivity {
     private int sfxElephantId;  // 상(E) — 가장 묵직한 원목 "쿵!"
     private int sfxHorseId;     // 마(H) — 묵직한 나무 보드 타격
     private int sfxBombId;      // 장군 · 멍군 — 손이 판을 내리치는 강타
+    private int sfxVoiceCheckId;    // 성우 "여엉촤!! 자앙구운!!" (장군)
+    private int sfxVoiceMeongId;    // 성우 "여엉촤!! 머엉구운!!" (멍군)
+    private int sfxVoicePassId;     // 성우 "여엉촤!! 한수우쉼!!" (한 수 쉼)
+    private int sfxVoiceInvalidId;  // 성우 "이동이 불가능합니다."
     /** 로드가 끝난 사운드 id. 로드 전에 play() 를 불러도 조용히 넘어가도록 확인한다. */
     private final Set<Integer> loadedSfxIds = Collections.synchronizedSet(new HashSet<>());
 
@@ -292,7 +296,7 @@ public class MainActivity extends AppCompatActivity {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
             soundPool = new SoundPool.Builder()
-                    .setMaxStreams(6)
+                    .setMaxStreams(8)
                     .setAudioAttributes(attrs)
                     .build();
             soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
@@ -307,8 +311,15 @@ public class MainActivity extends AppCompatActivity {
             sfxElephantId = soundPool.load(this, R.raw.sfx_elephant, 1);
             sfxHorseId = soundPool.load(this, R.raw.sfx_horse, 1);
             sfxBombId = soundPool.load(this, R.raw.sfx_bomb, 1);
+            // 성우 음성 4종 (장군 · 멍군 · 한 수 쉼 · 이동 불가) — TTS 대신 실제 녹음 MP3
+            sfxVoiceCheckId = soundPool.load(this, R.raw.sfx_voice_check, 1);
+            sfxVoiceMeongId = soundPool.load(this, R.raw.sfx_voice_meong, 1);
+            sfxVoicePassId = soundPool.load(this, R.raw.sfx_voice_pass, 1);
+            sfxVoiceInvalidId = soundPool.load(this, R.raw.sfx_voice_invalid, 1);
             Log.i(TAG, "착수음 SoundPool 준비: slide=" + sfxSlideId + " chariot=" + sfxChariotId
                     + " elephant=" + sfxElephantId + " horse=" + sfxHorseId + " bomb=" + sfxBombId);
+            Log.i(TAG, "성우 음성 SoundPool 준비: check=" + sfxVoiceCheckId + " meong=" + sfxVoiceMeongId
+                    + " pass=" + sfxVoicePassId + " invalid=" + sfxVoiceInvalidId);
         } catch (Throwable t) {
             Log.w(TAG, "착수음 SoundPool 초기화 실패: " + t.getMessage());
             soundPool = null;
@@ -363,6 +374,31 @@ public class MainActivity extends AppCompatActivity {
     /** 장군·멍군처럼 손이 판을 내리치는 순간의 묵직한 강타음. 0.85배속으로 더 무겁게. */
     void playBombSound() {
         playSfx(sfxBombId, 2, 0.85f);
+    }
+
+    /**
+     * 성우 녹음 음성 재생. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가).
+     * 기기 TTS 대신 res/raw 의 실제 성우 MP3 를 그대로 재생한다.
+     */
+    void playVoiceSound(String kind) {
+        String k = (kind == null) ? "" : kind.trim().toLowerCase(Locale.ROOT);
+        switch (k) {
+            case "check": // 장군 — "여엉촤!! 자앙구운!!"
+                playSfx(sfxVoiceCheckId, 3, 1.0f);
+                break;
+            case "meong": // 멍군 — "여엉촤!! 머엉구운!!"
+                playSfx(sfxVoiceMeongId, 3, 1.0f);
+                break;
+            case "pass": // 한 수 쉼 — "여엉촤!! 한수우쉼!!"
+                playSfx(sfxVoicePassId, 3, 1.0f);
+                break;
+            case "invalid": // 이동 불가 — "이동이 불가능합니다."
+                playSfx(sfxVoiceInvalidId, 3, 1.0f);
+                break;
+            default:
+                Log.w(TAG, "알 수 없는 음성 종류: \"" + k + "\"");
+                break;
+        }
     }
 
     /**
@@ -614,6 +650,12 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void playBomb() {
             activity.playBombSound();
+        }
+
+        /** 성우 녹음 음성. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가). */
+        @JavascriptInterface
+        public void playVoice(final String kind) {
+            activity.playVoiceSound(kind);
         }
     }
 
