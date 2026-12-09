@@ -797,15 +797,15 @@
   }
   let enterSoundPlayed = false;
   function playEnterApp() {
-    const ctx = getCtx();
-    if (!ctx) return;
-    if (ctx.state !== 'running') {
-      ctx.resume().then(() => {
-        if (!enterSoundPlayed && ctx.state === 'running') playEnterApp();
-      }).catch(() => {});
+    if (!soundOn) return;
+    if (enterSoundPlayed) return;
+    if (window.AndroidAudio && typeof window.AndroidAudio.playEnter === 'function') {
+      enterSoundPlayed = true;
+      try { window.AndroidAudio.playEnter(); } catch (_) {}
       return;
     }
-    if (enterSoundPlayed) return;
+    const ctx = getCtx();
+    if (!ctx) return;
     enterSoundPlayed = true;
     const t = ctx.currentTime + 0.02;
     // "뜨르르른~" 맑은 전통 5음 아르페지오
@@ -821,10 +821,10 @@
       o.frequency.setValueAtTime(freq, start);
       o2.frequency.setValueAtTime(freq * 2, start);
       g.gain.setValueAtTime(0.001, start);
-      g.gain.linearRampToValueAtTime(idx === notes.length - 1 ? 0.24 : 0.16, start + 0.015);
+      g.gain.linearRampToValueAtTime(idx === notes.length - 1 ? 0.48 : 0.36, start + 0.015);
       g.gain.exponentialRampToValueAtTime(0.001, start + dur);
       const g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.05, start);
+      g2.gain.setValueAtTime(0.12, start);
       g2.gain.exponentialRampToValueAtTime(0.001, start + dur * 0.6);
       o.connect(g); o2.connect(g2); g2.connect(g); g.connect(ctx.destination);
       o.start(start); o.stop(start + dur + 0.02);
@@ -832,6 +832,11 @@
     });
   }
   function playSlidingDoor() {
+    if (!soundOn) return;
+    if (window.AndroidAudio && typeof window.AndroidAudio.playSlidingDoor === 'function') {
+      try { window.AndroidAudio.playSlidingDoor(); } catch (_) {}
+      return;
+    }
     const ctx = getCtx();
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -851,10 +856,10 @@
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(640, t);
     bp.frequency.exponentialRampToValueAtTime(320, t + dur);
-    bp.Q.value = 1.6;
+    bp.Q.value = 1.4;
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.38, t);
-    ng.gain.exponentialRampToValueAtTime(0.08, t + dur);
+    ng.gain.setValueAtTime(0.75, t);
+    ng.gain.exponentialRampToValueAtTime(0.15, t + dur);
     ns.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
     ns.start(t);
     // 2) 문설주에 닿아 멈추는 나무 "탁!" 소리
@@ -864,7 +869,7 @@
     thud.type = 'triangle';
     thud.frequency.setValueAtTime(185, stopT);
     thud.frequency.exponentialRampToValueAtTime(62, stopT + 0.09);
-    tg.gain.setValueAtTime(0.42, stopT);
+    tg.gain.setValueAtTime(0.8, stopT);
     tg.gain.exponentialRampToValueAtTime(0.001, stopT + 0.11);
     thud.connect(tg); tg.connect(ctx.destination);
     thud.start(stopT); thud.stop(stopT + 0.12);
@@ -893,7 +898,7 @@
       }
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(cleanText);
       u.lang = 'ko-KR';
       u.rate = rate;
       u.pitch = pitch;
@@ -924,7 +929,7 @@
         o.connect(g); g.connect(ctx.destination);
         o.start(t + idx * 0.05); o.stop(t + idx * 0.05 + 0.34);
       });
-      speakKo('어엉, 차! 장군!', 0.15, 0.65);
+      speakKo('어엉, 차! 장군!', 0.15, 2.4);
       return;
     }
     if (kind === 'meong') {
@@ -938,7 +943,7 @@
         o.connect(g); g.connect(ctx.destination);
         o.start(t + off); o.stop(t + off + 0.18);
       });
-      speakKo('어엉, 차! 멍군!', 0.15, 0.65);
+      speakKo('어엉, 차! 멍군!', 0.15, 2.4);
       return;
     }
     // win / 외통수 팡파르
@@ -2439,7 +2444,7 @@
       o.connect(g); g.connect(ctx.destination);
       o.start(t); o.stop(t + 0.4);
     }
-    speakKo('어엉, 차! 한 수 쉼!', 0.15, 0.65);
+    speakKo('어엉, 차! 한 수 쉼!', 0.15, 2.4);
   }
 
   // --- 컨트롤 버튼 ---

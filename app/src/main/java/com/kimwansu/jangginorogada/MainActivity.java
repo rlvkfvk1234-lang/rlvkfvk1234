@@ -1,6 +1,9 @@
 package com.kimwansu.jangginorogada;
 
 import android.annotation.SuppressLint;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -44,11 +47,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * '장기 노(로)가다' 앱 본체.
  * assets/index.html 게임을 WebView 로 띄우고, 광고(AdMob), 달 충전(Google Play 인앱결제),
- * 한국어 음성 안내(TTS)를 JavaScript 브리지(AndroidAds / AndroidBilling / AndroidTTS)로 연결한다.
+ * 한국어 음성 안내(TTS), 효과음(AudioTrack)을 JavaScript 브리지
+ * (AndroidAds / AndroidBilling / AndroidTTS / AndroidAudio)로 연결한다.
  */
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "JanggiApp";
@@ -66,6 +71,12 @@ public class MainActivity extends AppCompatActivity {
     private TextToSpeech tts;
     /** TTS 엔진 초기화가 끝났는지. 초기화 전에 들어온 발화 요청은 버린다. */
     private volatile boolean ttsReady = false;
+
+    // ---- 효과음 (네이티브 AudioTrack) ----
+    /** 앱 입장음("뜨르르른~")을 이미 재생했는지. 앱이 뜰 때 한 번만 울리게 하는 잠금. */
+    private volatile boolean enterSoundPlayed = false;
+    /** 효과음 합성 샘플레이트 (16비트 모노 PCM) */
+    private static final int SAMPLE_RATE = 44_100;
 
     // ---- 광고 ----
     private InterstitialAd interstitialAd;
@@ -95,13 +106,23 @@ public class MainActivity extends AppCompatActivity {
         s.setBuiltInZoomControls(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                // 화면이 다 뜨면 네이티브에서 직접 "뜨르르른~" 입장음을 한 번 울린다.
+                // (터치가 없어도, WebView 오디오가 막혀 있어도 무조건 소리가 나도록 하는 안전장치)
+                playEnterSoundOnce();
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient());
         // 게임(HTML)에서 window.AndroidAds.showInterstitial() /
-        // window.AndroidBilling.purchase(sku) / window.AndroidTTS.speak(text, pitch, rate) 로 호출한다.
+        // window.AndroidBilling.purchase(sku) / window.AndroidTTS.speak(text, pitch, rate) /
+        // window.AndroidAudio.playEnter() · playSlidingDoor() 로 호출한다.
         webView.addJavascriptInterface(new AndroidAds(this), "AndroidAds");
         webView.addJavascriptInterface(new AndroidBilling(this), "AndroidBilling");
         webView.addJavascriptInterface(new AndroidTTS(this), "AndroidTTS");
+        webView.addJavascriptInterface(new AndroidAudio(this), "AndroidAudio");
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
 
@@ -143,8 +164,10 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         try {
-            tts.setPitch(Math.max(0.25f, Math.min(2.0f, pitch)));
-            tts.setSpeechRate(Math.max(0.3f, Math.min(2.0f, rate)));
+            // pitch 하한 0.15 / rate 상한 3.0: 게임이 보내는 굵은 저음(pitch 0.15)·4배속(rate 2.4)을
+            // 엔진이 잘라 먹지 않도록 범위를 넓혀 둔다.
+            tts.setPitch(Math.max(0.15f, Math.min(2.0f, pitch)));
+            tts.setSpeechRate(Math.max(0.3f, Math.min(3.0f, rate)));
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jg_tts_" + System.currentTimeMillis());
         } catch (Exception e) {
             Log.w(TAG, "TTS 발화 실패: " + e.getMessage());
@@ -162,6 +185,206 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void speak(final String text, final float pitch, final float rate) {
             activity.runOnUiThread(() -> activity.speakNow(text, pitch, rate));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 효과음 (네이티브 AudioTrack) — 앱 입장 "뜨르르른~" / 대국실 미닫이문 "드르르륵- 탁!"
+    // WebView 의 Web Audio 는 기기·설정에 따라 소리가 안 나는 경우가 있어서
+    // AudioTrack 으로 파형을 직접 합성해 재생한다.
+    // ------------------------------------------------------------------
+
+    /** 앱 입장음은 앱이 뜰 때 한 번만. JS 가 다시 불러도 이미 울렸으면 무시한다. */
+    void playEnterSoundOnce() {
+        synchronized (this) {
+            if (enterSoundPlayed) return;
+            enterSoundPlayed = true;
+        }
+        playPcm(synthEnterSound());
+    }
+
+    void playEnterSound() {
+        playPcm(synthEnterSound());
+    }
+
+    void playSlidingDoorSound() {
+        playPcm(synthSlidingDoor());
+    }
+
+    /** 16비트 모노 PCM 을 AudioTrack(USAGE_GAME / CONTENT_TYPE_SONIFICATION) 으로 재생한다. */
+    private void playPcm(final short[] pcm) {
+        new Thread(() -> {
+            AudioTrack track = null;
+            try {
+                final int bytes = pcm.length * 2;
+                int minBuf = AudioTrack.getMinBufferSize(SAMPLE_RATE,
+                        AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                int bufSize = Math.max(minBuf > 0 ? minBuf : bytes, bytes);
+                track = new AudioTrack.Builder()
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_GAME)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build())
+                        .setAudioFormat(new AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(SAMPLE_RATE)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build())
+                        .setBufferSizeInBytes(bufSize)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build();
+                if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                    Log.w(TAG, "효과음 AudioTrack 초기화 실패");
+                    track.release();
+                    return;
+                }
+                int written = track.write(pcm, 0, pcm.length);
+                if (written <= 0) {
+                    Log.w(TAG, "효과음 AudioTrack write 실패: " + written);
+                    track.release();
+                    return;
+                }
+                track.setVolume(1.0f);
+                track.play();
+                // 재생이 끝날 때까지 기다렸다가 정리한다(MODE_STATIC 은 다 재생되면 멈춘다).
+                Thread.sleep((long) (1000.0 * pcm.length / SAMPLE_RATE) + 400L);
+            } catch (Exception e) {
+                Log.w(TAG, "효과음 재생 실패: " + e.getMessage());
+            } finally {
+                if (track != null) {
+                    try {
+                        track.stop();
+                    } catch (Exception ignored) {
+                    }
+                    track.release();
+                }
+            }
+        }, "JanggiAudio").start();
+    }
+
+    /** "뜨르르른~" — D4·E4·G4·A4·D5 5음 아르페지오 (약 0.9초). */
+    private static short[] synthEnterSound() {
+        final double[] notes = {293.66, 329.63, 392.00, 440.00, 587.33};
+        final int total = (int) (SAMPLE_RATE * 1.05);
+        float[] mix = new float[total];
+        for (int idx = 0; idx < notes.length; idx++) {
+            boolean last = (idx == notes.length - 1);
+            double start = 0.02 + idx * 0.065;
+            double dur = last ? 0.65 : 0.24;
+            double amp = last ? 0.50 : 0.36;
+            int from = (int) Math.floor(start * SAMPLE_RATE);
+            int to = Math.min(total, (int) Math.floor((start + dur) * SAMPLE_RATE));
+            for (int i = from; i < to; i++) {
+                double t = (i - from) / (double) SAMPLE_RATE;
+                double env = Math.min(1.0, t / 0.015) * Math.exp(-3.6 * t / dur);
+                double ph = 2.0 * Math.PI * notes[idx] * t;
+                // 삼각파(부드러운 배음) + 2배음 반짝임
+                double tri = (2.0 / Math.PI) * Math.asin(Math.sin(ph));
+                double shimmer = Math.sin(2.0 * ph) * 0.22 * Math.exp(-8.0 * t / dur);
+                mix[i] += (float) (amp * env * (tri + shimmer));
+            }
+        }
+        return toPcm16(mix, 0.92f);
+    }
+
+    /**
+     * 한옥 나무 미닫이문 "드르르륵- 탁!"
+     * 0~0.42초: 문지방 나무 홈을 긁는 레일 마찰 노이즈(밴드패스 640→320Hz, 덜컹거림 변조)
+     * 0.42초: 문설주에 닿아 멈추는 저음 타격(185→62Hz)
+     */
+    private static short[] synthSlidingDoor() {
+        final int total = (int) (SAMPLE_RATE * 0.62);
+        float[] mix = new float[total];
+
+        // 1) 레일 마찰음
+        final double slideDur = 0.44;
+        final int n = (int) (SAMPLE_RATE * slideDur);
+        final Random rnd = new Random(20261209L);
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        double b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        final int block = 128; // 128샘플마다 필터 중심주파수를 다시 계산(고정 주파수보다 자연스럽게 내려간다)
+        final double q = 1.4;
+        for (int i = 0; i < n; i++) {
+            if (i % block == 0) {
+                double fc = 640.0 - 320.0 * ((double) i / n);
+                double w0 = 2.0 * Math.PI * fc / SAMPLE_RATE;
+                double alpha = Math.sin(w0) / (2.0 * q);
+                double a0 = 1.0 + alpha;
+                b0 = alpha / a0;
+                b1 = 0.0;
+                b2 = -alpha / a0;
+                a1 = -2.0 * Math.cos(w0) / a0;
+                a2 = (1.0 - alpha) / a0;
+            }
+            double x = rnd.nextDouble() * 2.0 - 1.0;
+            double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            double p = (double) i / n;
+            double rattle = 0.6 + 0.4 * Math.sin(p * Math.PI * 26.0); // 문지방 홈 덜컹거림
+            double env = Math.sin(Math.min(1.0, p * 4.0) * Math.PI * 0.5) * Math.pow(1.0 - p * 0.35, 1.1);
+            mix[i] += (float) (y * rattle * env * 2.2);
+        }
+
+        // 2) 문설주에 닿는 "탁!"
+        final double stopT = 0.42;
+        final double thudDur = 0.15;
+        int from = (int) Math.floor(stopT * SAMPLE_RATE);
+        int to = Math.min(total, from + (int) Math.floor(thudDur * SAMPLE_RATE));
+        double phase = 0;
+        int prev = from;
+        for (int i = from; i < to; i++) {
+            double t = (i - from) / (double) SAMPLE_RATE;
+            // 185Hz → 62Hz 로 떨어지는 저음
+            double freq = 62.0 + (185.0 - 62.0) * Math.exp(-18.0 * t);
+            phase += 2.0 * Math.PI * freq * (i - prev) / (double) SAMPLE_RATE;
+            prev = i;
+            double tri = (2.0 / Math.PI) * Math.asin(Math.sin(phase));
+            double env = Math.exp(-16.0 * t);
+            mix[i] += (float) (0.85 * env * tri);
+        }
+
+        return toPcm16(mix, 0.95f);
+    }
+
+    /** float 파형을 16비트 PCM 으로. 피크를 gain(0~1)까지 키워 "충분한 음량"으로 만든다. */
+    private static short[] toPcm16(float[] mix, float gain) {
+        float peak = 0f;
+        for (float v : mix) {
+            float a = Math.abs(v);
+            if (a > peak) peak = a;
+        }
+        float scale = peak > 0.0001f ? (gain / peak) : 0f;
+        short[] out = new short[mix.length];
+        for (int i = 0; i < mix.length; i++) {
+            float v = mix[i] * scale;
+            if (v > 1f) v = 1f;
+            if (v < -1f) v = -1f;
+            out[i] = (short) Math.round(v * 32767f);
+        }
+        return out;
+    }
+
+    /** 게임(JavaScript)에서 호출하는 효과음 다리. */
+    public static class AndroidAudio {
+        private final MainActivity activity;
+
+        AndroidAudio(MainActivity activity) {
+            this.activity = activity;
+        }
+
+        /** 앱 입장음. 앱 실행 중 이미 울렸으면 무시된다. */
+        @JavascriptInterface
+        public void playEnter() {
+            activity.playEnterSoundOnce();
+        }
+
+        /** 대국실 입장 미닫이문 소리. 부를 때마다 재생된다. */
+        @JavascriptInterface
+        public void playSlidingDoor() {
+            activity.playSlidingDoorSound();
         }
     }
 
@@ -504,6 +727,7 @@ public class MainActivity extends AppCompatActivity {
             webView.removeJavascriptInterface("AndroidAds");
             webView.removeJavascriptInterface("AndroidBilling");
             webView.removeJavascriptInterface("AndroidTTS");
+            webView.removeJavascriptInterface("AndroidAudio");
             webView.destroy();
             webView = null;
         }

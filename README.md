@@ -3,12 +3,14 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `5` / versionName `1.0.4`
+- 버전: versionCode `6` / versionName `1.0.5`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
-- 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언.
-- 효과음: Web Audio 로 합성한다. 앱 입장음 `playEnterApp()` ("뜨르르른~" 5음 아르페지오 D4·E4·G4·A4·D5, 첫 터치에서 1회) 와 대국실 입장 한옥 나무 미닫이문 `playSlidingDoor()` ("드르르륵- 탁!", 레일 마찰 노이즈 + 문설주 타격).
+- 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 값을 잘라 먹지 않도록 pitch 하한 `0.15`, rate 상한 `3.0` 으로 열어 둠(게임은 pitch 0.15 / rate 2.4 전송).
+- 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — `AudioTrack`(44100Hz/16bit/mono, `USAGE_GAME`/`CONTENT_TYPE_SONIFICATION`)으로 파형을 직접 합성해 재생한다. Web Audio 가 WebView 에서 무음이던 문제를 없앤다.
+  - `playEnter()`: "뜨르르른~" 5음 아르페지오(D4·E4·G4·A4·D5, 약 0.9초). `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
+  - `playSlidingDoor()`: 대국실 입장 한옥 나무 미닫이문 "드르르륵- 탁!" (0~0.42초 레일 마찰 노이즈 밴드패스 640→320Hz + 0.42초 지점 문설주 타격 185→62Hz).
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사
 
 ## 빌드
