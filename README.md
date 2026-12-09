@@ -3,11 +3,11 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `8` / versionName `1.0.7`
+- 버전: versionCode `9` / versionName `1.0.8`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
-- 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다(게임은 pitch 0.25 / rate 1.75 전송).
+- 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다(게임은 pitch 0.25 / rate 1.45 전송).
 - 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — `AudioTrack`(44100Hz/16bit/mono, `USAGE_MEDIA`/`CONTENT_TYPE_MUSIC`, `MODE_STREAM` 스트리밍)으로 파형을 직접 합성해 재생한다. Web Audio 가 WebView 에서 무음이던 문제와, 삼성 게임 부스터 등이 `USAGE_GAME` 을 무음 처리하던 문제를 함께 피한다.
   - `playEnter()`: "뜨르르른~" 5음 아르페지오(D4·E4·G4·A4·D5, 약 0.9초). `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
   - `playSlidingDoor()`: 대국실 입장 한옥 나무 미닫이문 "드르르륵- 탁!" (0~0.42초 레일 마찰 노이즈 밴드패스 640→320Hz + 0.42초 지점 문설주 타격 185→62Hz).
@@ -17,8 +17,9 @@
   - 마(N): "슥- 탁!" 2단 나무 소리(0.06초 슬라이드 뒤 480→115Hz 타격)
   - 차(R)·포(C): 기존 나무 착수음
 - 폭탄음(1.0.7): `playBombImpact()` — 장군/멍군 손 타격 순간 저음 서브베이스(135→26Hz)와 폭발 노이즈를 겹쳐 "쾅!"
-- 이동 불가(1.0.7): `playInvalidMove()` — 기물을 고른 뒤 갈 수 없는 칸을 터치하면 그라가스 톤 저음 `'이동 불가!'`(pitch 0.25 / rate 1.55)와 묵직한 저음 거절음(톱니 118→64Hz + 로우패스 340Hz)
-- 음성 문구(1.0.7): `'영차! 장군!'`, `'영차! 멍군!'`, `'영차! 한 수 쉼!'` (pitch 0.25 / rate 1.75)
+- 이동 불가(1.0.8): `playInvalidMove()` — 기물을 고른 뒤 갈 수 없는 칸을 터치하면 `'이동 불가!'`(pitch 0.25 / rate 1.45) 음성만 낸다 (1.0.7의 톱니 118→64Hz 거절음은 뺐다)
+- 음성 문구(1.0.8): `'영차, 장군!'`, `'영차, 멍군!'`, `'영차, 한 수 쉼!'` (pitch 0.25 / rate 1.45)
+- 전자음 제거(1.0.8): 장군(`playAlert('check')`)·멍군(`playAlert('meong')`)·한 수 쉼(`playYoungCha()`)·이동 불가(`playInvalidMove()`)에서 음성 앞에 나던 오실레이터 효과음을 모두 빼고 음성만 남겼다. 장군·멍군 손 타격의 폭탄음(`playBombImpact()`)은 `triggerPieceAnim` 경로에서 그대로 유지.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사
 
 ## 빌드

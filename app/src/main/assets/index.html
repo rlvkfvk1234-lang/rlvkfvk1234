@@ -994,40 +994,11 @@
     if (!ctx) return;
     const t = ctx.currentTime;
     if (kind === 'check') {
-      // 장군: 묵직한 큰북 한 방 + 날카로운 징/금속 울림
-      const drum = ctx.createOscillator(), dg = ctx.createGain();
-      drum.type = 'sine';
-      drum.frequency.setValueAtTime(160, t);
-      drum.frequency.exponentialRampToValueAtTime(48, t + 0.28);
-      dg.gain.setValueAtTime(0.55, t);
-      dg.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-      drum.connect(dg); dg.connect(ctx.destination);
-      drum.start(t); drum.stop(t + 0.33);
-
-      [587.33, 880].forEach((f, idx) => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(f, t + idx * 0.05);
-        g.gain.setValueAtTime(0.24, t + idx * 0.05);
-        g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.05 + 0.32);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(t + idx * 0.05); o.stop(t + idx * 0.05 + 0.34);
-      });
-      speakKo('영차! 장군!', 0.25, 1.75);
+      speakKo('영차, 장군!', 0.25, 1.45);
       return;
     }
     if (kind === 'meong') {
-      // 멍군: 단호하게 받아치는 북 두 번 + 맑은 목탁 응답음
-      [0, 0.11].forEach((off, idx) => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(idx === 0 ? 523.25 : 659.25, t + off);
-        g.gain.setValueAtTime(0.22, t + off);
-        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.16);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(t + off); o.stop(t + off + 0.18);
-      });
-      speakKo('영차! 멍군!', 0.25, 1.75);
+      speakKo('영차, 멍군!', 0.25, 1.45);
       return;
     }
     // win / 외통수 팡파르
@@ -2553,37 +2524,10 @@
   });
 
   function playInvalidMove() {
-    const ctx = getCtx();
-    if (ctx) {
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(118, t);
-      o.frequency.exponentialRampToValueAtTime(64, t + 0.16);
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(340, t);
-      g.gain.setValueAtTime(0.45, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      o.connect(lp); lp.connect(g); g.connect(ctx.destination);
-      o.start(t); o.stop(t + 0.19);
-    }
-    speakKo('이동 불가!', 0.25, 1.55);
+    speakKo('이동 불가!', 0.25, 1.45);
   }
   function playYoungCha() {
-    const ctx = getCtx();
-    if (ctx) {
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(140, t);
-      o.frequency.exponentialRampToValueAtTime(75, t + 0.18);
-      o.frequency.exponentialRampToValueAtTime(190, t + 0.34);
-      g.gain.setValueAtTime(0.45, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(t); o.stop(t + 0.4);
-    }
-    speakKo('영차! 한 수 쉼!', 0.25, 1.75);
+    speakKo('영차, 한 수 쉼!', 0.25, 1.45);
   }
 
   // --- 컨트롤 버튼 ---
