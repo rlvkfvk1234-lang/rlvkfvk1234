@@ -884,9 +884,11 @@
   const KO_COUNT = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
   function speakKo(text, pitch = 1.0, rate = 1.05) {
     if (!soundOn) return;
+    const cleanText = String(text).replace(/~/g, '').trim();
+    if (!cleanText) return;
     try {
       if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
-        window.AndroidTTS.speak(String(text), Number(pitch), Number(rate));
+        window.AndroidTTS.speak(cleanText, Number(pitch), Number(rate));
         return;
       }
       if (!('speechSynthesis' in window)) return;
@@ -922,7 +924,7 @@
         o.connect(g); g.connect(ctx.destination);
         o.start(t + idx * 0.05); o.stop(t + idx * 0.05 + 0.34);
       });
-      speakKo('영~~ 차!! 장군!!', 0.45, 0.7);
+      speakKo('어엉, 차! 장군!', 0.45, 0.72);
       return;
     }
     if (kind === 'meong') {
@@ -936,7 +938,7 @@
         o.connect(g); g.connect(ctx.destination);
         o.start(t + off); o.stop(t + off + 0.18);
       });
-      speakKo('영~~ 차!! 멍군!!', 0.45, 0.7);
+      speakKo('어엉, 차! 멍군!', 0.45, 0.72);
       return;
     }
     // win / 외통수 팡파르
@@ -2437,7 +2439,7 @@
       o.connect(g); g.connect(ctx.destination);
       o.start(t); o.stop(t + 0.4);
     }
-    speakKo('영~~ 차! 한 수 쉼!!', 0.45, 0.68);
+    speakKo('어엉, 차! 한 수 쉼!', 0.45, 0.7);
   }
 
   // --- 컨트롤 버튼 ---
