@@ -3,22 +3,23 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `13` / versionName `1.0.12`
+- 버전: versionCode `14` / versionName `1.0.13`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
-- 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다(게임은 pitch 0.58 / rate 1.35 전송 — 1.0.9 에서 0.25 극단 저음의 로봇/전자음 왜곡을 없애고 자연스러운 중저음으로 올렸다).
+- 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다.
+  - 1.0.13: `initTts()` 가 `setLanguage(Locale.KOREAN)` 뒤 `getVoices()` 를 훑어 **한국어 남성 보이스**(구글 TTS `ko-kr-x-ism-*` / `ko-kr-x-kod-*`, 그 외 이름·feature 의 `male`·`man`·`kor-m`, `female` 은 제외)를 골라 `setVoice()` 로 고정한다. 음성 데이터 미설치(`notInstalled`) 보이스는 감점하고 로컬 음성을 통신 음성보다 먼저 고른다. 남성 보이스가 없으면 기본 한국어 보이스를 그대로 쓴다. 게임은 pitch `0.36` / rate `1.18` 전송(`'영차, 장군!'`·`'영차, 멍군!'`·`'영차, 한 수 쉼!'`·`'이동 불가!'`).
 - 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — `AudioTrack`(44100Hz/16bit/mono, `USAGE_MEDIA`/`CONTENT_TYPE_MUSIC`, `MODE_STREAM` 스트리밍)으로 파형을 직접 합성해 재생한다. Web Audio 가 WebView 에서 무음이던 문제와, 삼성 게임 부스터 등이 `USAGE_GAME` 을 무음 처리하던 문제를 함께 피한다.
   - `playEnter()`: **가야금·어쿠스틱 현악 화음**(Karplus-Strong 발현 모델, D4·F#4·D5·E5 를 0.11초 간격으로, 약 1.45초). 딜레이 버퍼 길이 N = SR/freq 를 저역 통과 노이즈(DC 제거)로 채우고 `0.996` 감쇠 + 인접 샘플 평균으로 울린다. 삼각파 오실레이터 아르페지오(1.0.7 이전)는 전자음이라 걷어냈다. `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
   - `playSlidingDoor()`: 대국실 입장 한옥 나무 미닫이문 "드르르륵- 탁!" (0~0.42초 레일 마찰 노이즈 밴드패스 640→320Hz + 0.42초 지점 문설주 타격 185→62Hz).
-- 착수음(Web Audio, 1.0.7): `playClack(heavy, pieceType)` 가 기물별로 다르게 울린다.
-  - 졸(P)·사(A)·왕(K): 나무판 위를 "스윽~" 미끄러지는 소리(밴드패스 노이즈 760→340Hz + 가벼운 안착음)
-  - 상(E): 단단하고 묵직한 나무 "탁!"(350→68Hz 삼각파 + 1250Hz 타격 노이즈)
-  - 마(N): "슥- 탁!" 2단 나무 소리(0.06초 슬라이드 뒤 480→115Hz 타격)
-  - 차(R)·포(C): 기존 나무 착수음
-- 폭탄음(1.0.7): `playBombImpact()` — 장군/멍군 손 타격 순간 저음 서브베이스(135→26Hz)와 폭발 노이즈를 겹쳐 "쾅!"
-- 이동 불가(1.0.9): `playInvalidMove()` — 기물을 고른 뒤 갈 수 없는 칸을 터치하면 `'이동 불가!'`(pitch 0.58 / rate 1.35) 음성만 낸다 (1.0.7의 톱니 118→64Hz 거절음은 뺐다)
-- 음성 문구(1.0.9): `'영차, 장군!'`, `'영차, 멍군!'`, `'영차, 한 수 쉼!'` (pitch 0.58 / rate 1.35) — 1.0.8 의 pitch 0.25 는 TTS 엔진이 과도하게 늘려 로봇/전자음처럼 들려서, 자연스러운 중저음 사람 목소리로 조정.
+  - 1.0.13 추가: `playClack(pieceType)` — 기물별 **리얼 나무 착수음**을 네이티브에서 합성한다(사인·삼각파 없음, 짧은 노이즈 임펄스 + 2차 목재 공명 + DC 제거).
+    - 졸(S)·사(G)·왕(K): 나무판 위를 스윽 미끄러져 작게 '톡' (0.16초, 700~1200Hz 나뭇결 마찰 + 원목 안착)
+    - 상(E): 묵직한 나무알을 콱 (0.14초, 120~300Hz 판 울림 + 목재 크랙)
+    - 마(H): 스윽 끌다 탁 (0.15초, 0~0.07초 마찰 뒤 0.06초 타격)
+    - 차(R)·포(P): 경질 원목 '딱!' (0.10초, 280~900Hz 공명)
+  - 1.0.13 추가: `playBomb()` — 장군·멍군 손 타격 "쾅!!" (0.42초, 350~900Hz 북·나무판 바디 + 90~130Hz 초저음 + 폭발 공기압 노이즈).
+- 착수음(Web Audio 대체 경로, 1.0.13): `playClack(heavy, pieceType)` 와 `playBombImpact()` 는 `window.AndroidAudio.playClack(pt)` / `playBomb()` 이 있으면 그것만 쓰고, 없는 환경(브라우저 미리보기)에서만 Web Audio 로 같은 소리를 흉내 낸다.
+- 음성 문구(1.0.9 → 1.0.13): `'영차, 장군!'`, `'영차, 멍군!'`, `'영차, 한 수 쉼!'`, `'이동 불가!'` 모두 pitch `0.36` / rate `1.18`. 1.0.13 은 기본 여성 보이스 대신 **한국어 남성 보이스**를 골라 쓰므로 같은 pitch 에서도 톤이 굵게 들린다.
 - 전자음 제거(1.0.8): 장군(`playAlert('check')`)·멍군(`playAlert('meong')`)·한 수 쉼(`playYoungCha()`)·이동 불가(`playInvalidMove()`)에서 음성 앞에 나던 오실레이터 효과음을 모두 빼고 음성만 남겼다. 장군·멍군 손 타격의 폭탄음(`playBombImpact()`)은 `triggerPieceAnim` 경로에서 그대로 유지.
 - 로비·인게임 제목(1.0.8): `.lob-brand` / `.brand` 를 Pretendard·Noto Sans KR 900 굵기로. 로비는 `#2b1405` 20px, 인게임은 흰색 + 진한 그림자 16.5px.
 - 로비 포진 버튼(1.0.8): 팔각 장기알(`.mini-oct`) 33px(`max-width: 22%`), 테두리·한자를 더 진하고 굵게.

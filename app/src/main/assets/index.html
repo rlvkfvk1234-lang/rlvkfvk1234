@@ -838,11 +838,19 @@
   }
   function vib() {}
   function playClack(heavy = false, pieceType = 'R') {
+    if (!soundOn) return;
+    const pt = String(pieceType || (heavy ? 'E' : 'R')).toUpperCase();
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.playClack === 'function') {
+        window.AndroidAudio.playClack(pt);
+        return;
+      }
+    } catch (_) {}
     const ctx = getCtx();
     if (!ctx) return;
     const t = ctx.currentTime;
-    // 졸(P)·사(A)·왕(K): 나무판 위를 "스윽~" 미끄러지는 소리
-    if (pieceType === 'P' || pieceType === 'A' || pieceType === 'K') {
+    // 졸(S)·사(G)·왕(K): 나무판 위를 "스윽" 미끄러지는 소리
+    if (pt === 'S' || pt === 'G' || pt === 'K') {
       const dur = 0.19;
       const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -876,7 +884,7 @@
       return;
     }
     // 상(E): 단단하고 묵직한 나무 "탁!"
-    if (pieceType === 'E') {
+    if (pt === 'E') {
       const osc = ctx.createOscillator(), g = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(heavy ? 310 : 350, t);
@@ -895,8 +903,8 @@
       ns.start(t);
       return;
     }
-    // 마(N): "슥- 탁!" 2단 나무 소리
-    if (pieceType === 'N') {
+    // 마(H): "슥- 탁!" 2단 나무 소리
+    if (pt === 'H') {
       const slideDur = 0.065;
       const sbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * slideDur), ctx.sampleRate);
       const sdata = sbuf.getChannelData(0);
@@ -1083,11 +1091,11 @@
     if (!ctx) return;
     const t = ctx.currentTime;
     if (kind === 'check') {
-      speakKo('영차, 장군!', 0.58, 1.35);
+      speakKo('영차, 장군!', 0.36, 1.18);
       return;
     }
     if (kind === 'meong') {
-      speakKo('영차, 멍군!', 0.58, 1.35);
+      speakKo('영차, 멍군!', 0.36, 1.18);
       return;
     }
     // win / 외통수 팡파르
@@ -1614,6 +1622,13 @@
   }
 
   function playBombImpact() {
+    if (!soundOn) return;
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.playBomb === 'function') {
+        window.AndroidAudio.playBomb();
+        return;
+      }
+    } catch (_) {}
     const ctx = getCtx();
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -2617,10 +2632,10 @@
   });
 
   function playInvalidMove() {
-    speakKo('이동 불가!', 0.58, 1.35);
+    speakKo('이동 불가!', 0.36, 1.18);
   }
   function playYoungCha() {
-    speakKo('영차, 한 수 쉼!', 0.58, 1.35);
+    speakKo('영차, 한 수 쉼!', 0.36, 1.18);
   }
 
   // --- 컨트롤 버튼 ---
