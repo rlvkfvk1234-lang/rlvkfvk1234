@@ -767,12 +767,17 @@
     <div id="clanCreateBox" style="background:#f9eedb;border:1px solid #d6b68c;border-radius:12px;padding:10px;margin-bottom:10px;">
       <div style="font-size:12.5px;font-weight:900;color:#5c2808;margin-bottom:6px;">✨ 새 클랜 만들기 (무료)</div>
       <div class="clan-emblem-row" id="clanEmblemRow">
-        <button class="clan-emblem-btn sel" data-em="🛡️" type="button">🛡️</button>
-        <button class="clan-emblem-btn" data-em="⚔️" type="button">⚔️</button>
-        <button class="clan-emblem-btn" data-em="🏯" type="button">🏯</button>
-        <button class="clan-emblem-btn" data-em="🐉" type="button">🐉</button>
-        <button class="clan-emblem-btn" data-em="🐯" type="button">🐯</button>
-        <button class="clan-emblem-btn" data-em="👑" type="button">👑</button>
+        <button class="clan-emblem-btn sel" data-em="🔧" type="button" title="스패너">🔧</button>
+        <button class="clan-emblem-btn" data-em="🔨" type="button" title="망치">🔨</button>
+        <button class="clan-emblem-btn" data-em="🪛" type="button" title="몽키">🪛</button>
+        <button class="clan-emblem-btn" data-em="🗜️" type="button" title="파이프렌치">🗜️</button>
+        <button class="clan-emblem-btn" data-em="🧤" type="button" title="목장갑">🧤</button>
+        <button class="clan-emblem-btn" data-em="⛑️" type="button" title="화이바">⛑️</button>
+        <button class="clan-emblem-btn" data-em="🦺" type="button" title="조끼">🦺</button>
+        <button class="clan-emblem-btn" data-em="🥾" type="button" title="각반">🥾</button>
+        <button class="clan-emblem-btn" data-em="🧦" type="button" title="발토시">🧦</button>
+        <button class="clan-emblem-btn" data-em="🪚" type="button" title="그라인더">🪚</button>
+        <button class="clan-emblem-btn" data-em="⚙️" type="button" title="초크그라인더">⚙️</button>
       </div>
       <input class="nick-input" id="clanNameInput" maxlength="10" placeholder="클랜명 (최대 10자)" style="width:100%;margin-bottom:6px;">
       <input class="nick-input" id="clanDescInput" maxlength="24" placeholder="한줄 소개 (예: 현장 끝나고 한 판!)" style="width:100%;margin-bottom:8px;">
@@ -1570,12 +1575,16 @@
   }
   function rankIndexToGrade(idx) {
     const i = Math.max(0, Math.min(26, Number(idx) || 0));
+    if (i === 26) return 'TWO재용';
+    if (i === 25) return '최태ONE';
+    if (i >= 23) return '현장소장';
+    if (i >= 21) return '현장부소장';
     const grades = [
       '유도원', '화기감시자', '석고조공', '전기조공', '배관조공',
       '석고기공', '전기기공', '배관기공', '안전팀장', '석고팀장',
-      '전기팀장', '배관팀장', '현장부소장', '현장소장'
+      '전기팀장', '배관팀장'
     ];
-    return grades[Math.min(grades.length - 1, Math.floor(i / 2))];
+    return grades[Math.min(grades.length - 1, Math.floor((i * grades.length) / 21))];
   }
   function ratingToRank(r) {
     if (r <= 1200) return '18급';
@@ -2983,12 +2992,12 @@
   // --- 클랜 시스템 ---
   const escClan = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const DEFAULT_CLANS = [
-    { id: 'c1', name: '노가다연합', emblem: '🛡️', desc: '퇴근 후 시원하게 장기 한 판!', members: 28, score: 34200, leader: '마포노가다' },
-    { id: 'c2', name: '강남현장', emblem: '🏯', desc: '고수 환영 · 랭킹전 주력 클랜', members: 19, score: 27800, leader: '강남현장소장' },
-    { id: 'c3', name: '서초초수', emblem: '⚔️', desc: '초보·중수 같이 승강급 올려요', members: 15, score: 19400, leader: '서초장기왕' },
-    { id: 'c4', name: '해운대파', emblem: '🐉', desc: '부산·경남 장기 동호회', members: 12, score: 16100, leader: '부산해운대' }
+    { id: 'c1', name: '노가다연합', emblem: '⛑️', desc: '퇴근 후 시원하게 장기 한 판!', members: 28, score: 34200, leader: '마포노가다' },
+    { id: 'c2', name: '강남현장', emblem: '🔧', desc: '고수 환영 · 랭킹전 주력 클랜', members: 19, score: 27800, leader: '강남현장소장' },
+    { id: 'c3', name: '서초배관', emblem: '🗜️', desc: '초보·중수 같이 승강급 올려요', members: 15, score: 19400, leader: '서초장기왕' },
+    { id: 'c4', name: '해운대공구', emblem: '🔨', desc: '부산·경남 현장 장기 동호회', members: 12, score: 16100, leader: '부산해운대' }
   ];
-  let selClanEmblem = '🛡️';
+  let selClanEmblem = '🔧';
   function getClansList() {
     try {
       const raw = JSON.parse(localStorage.getItem('jg_clans_list') || 'null');
