@@ -268,29 +268,86 @@ public class MainActivity extends AppCompatActivity {
         }, "JanggiAudio").start();
     }
 
-    /** "뜨르르른~" — D4·E4·G4·A4·D5 5음 아르페지오 (약 0.9초). */
+    /**
+     * 로비 입장음 — 가야금/어쿠스틱 현악 화음 (Karplus-Strong 발현 모델, 약 1.4초).
+     *
+     * 전자음(삼각파·사인 오실레이터)을 전혀 쓰지 않는다. 대신 실제 현을 뜯는 물리 모델로 만든다:
+     * 길이 N = SR/freq 의 딜레이 버퍼를 부드러운 저역 통과 노이즈(어택 스무딩)로 채우고,
+     * 매 샘플마다 0.996 감쇠 + 인접 샘플 평균(0.5 * (cur + next))으로 돌려 넣으면
+     * 배음이 서서히 어두워지며 맑고 따뜻한 현악 소리로 울린다.
+     * D4 · F#4 · D5 · E5 를 0.11초 간격으로 뜯어 올린다.
+     */
     private static short[] synthEnterSound() {
-        final double[] notes = {293.66, 329.63, 392.00, 440.00, 587.33};
-        final int total = (int) (SAMPLE_RATE * 1.05);
-        float[] mix = new float[total];
+        final double[] notes = {293.66, 440.00, 587.33, 659.25}; // D4 F#4 D5 E5
+        final float[] level = {0.95f, 0.80f, 0.72f, 0.62f};     // 낮은 줄이 조금 더 세게
+        // 발현 노이즈(여기)의 배음 배분은 시드마다 달라서, 기본음이 가장 세고 배음이 1/k 로
+        // 부드럽게 줄어드는 시드를 음마다 골라 고정했다(칠 때마다 음색이 달라지지 않게).
+        final long[] seeds = {355L, 23L, 340L, 237L};
+        final int total = (int) Math.round(SAMPLE_RATE * 1.45);
+        final float[] mix = new float[total];
+
         for (int idx = 0; idx < notes.length; idx++) {
-            boolean last = (idx == notes.length - 1);
-            double start = 0.02 + idx * 0.065;
-            double dur = last ? 0.65 : 0.24;
-            double amp = last ? 0.50 : 0.36;
-            int from = (int) Math.floor(start * SAMPLE_RATE);
-            int to = Math.min(total, (int) Math.floor((start + dur) * SAMPLE_RATE));
-            for (int i = from; i < to; i++) {
-                double t = (i - from) / (double) SAMPLE_RATE;
-                double env = Math.min(1.0, t / 0.015) * Math.exp(-3.6 * t / dur);
-                double ph = 2.0 * Math.PI * notes[idx] * t;
-                // 삼각파(부드러운 배음) + 2배음 반짝임
-                double tri = (2.0 / Math.PI) * Math.asin(Math.sin(ph));
-                double shimmer = Math.sin(2.0 * ph) * 0.22 * Math.exp(-8.0 * t / dur);
-                mix[i] += (float) (amp * env * (tri + shimmer));
+            final double freq = notes[idx];
+            final int n = Math.max(4, (int) Math.round(SAMPLE_RATE / freq));
+            final float[] delay = new float[n];
+            final Random rnd = new Random(seeds[idx]);
+
+            // 1) 딜레이 버퍼를 저역 통과 노이즈(어택 스무딩)로 채운다 — 뜯는 순간의 부드러운 배음
+            float lp = 0f;
+            float mean = 0f;
+            for (int k = 0; k < n; k++) {
+                float white = rnd.nextFloat() * 2f - 1f;
+                lp += 0.40f * (white - lp);
+                delay[k] = lp;
+                mean += lp;
+            }
+            // DC 성분을 빼야 저음 웅~ 하는 덜컹임 없이 줄 소리만 남는다
+            mean /= n;
+            for (int k = 0; k < n; k++) {
+                delay[k] -= mean;
+            }
+
+            // 2) Karplus-Strong 되먹임: 0.996 감쇠 + 인접 샘플 평균 → 맑고 따뜻한 현 울림
+            final int from = (int) Math.round((0.02 + idx * 0.11) * SAMPLE_RATE);
+            final int len = Math.min(total - from, (int) Math.round(SAMPLE_RATE * 1.43)); // 버퍼 끝까지 자연스럽게 울린다
+            if (from < 0 || len <= 0) {
+                continue;
+            }
+            final float[] raw = new float[len];
+            float peak = 0f;
+            int p = 0;
+            for (int i = 0; i < len; i++) {
+                final float cur = delay[p];
+                final float nxt = delay[(p + 1) % n];
+                delay[p] = 0.996f * 0.5f * (cur + nxt);
+                p = (p + 1) % n;
+                raw[i] = cur;
+                final float a = Math.abs(cur);
+                if (a > peak) {
+                    peak = a;
+                }
+            }
+            if (peak < 0.000001f) {
+                continue;
+            }
+
+            // 3) 음마다 피크를 level 로 맞추고, 앞 2ms 페이드인 · 끝 60ms 페이드아웃으로 클릭을 없앤다
+            final float gain = level[idx] / peak;
+            final int fadeIn = Math.max(1, (int) Math.round(SAMPLE_RATE * 0.002));
+            final int fadeOut = Math.max(1, (int) Math.round(SAMPLE_RATE * 0.060));
+            for (int i = 0; i < len; i++) {
+                float v = raw[i] * gain;
+                if (i < fadeIn) {
+                    v *= i / (float) fadeIn;
+                }
+                final int left = len - i;
+                if (left < fadeOut) {
+                    v *= left / (float) fadeOut;
+                }
+                mix[from + i] += v;
             }
         }
-        return toPcm16(mix, 0.92f);
+        return toPcm16(mix, 0.88f);
     }
 
     /**

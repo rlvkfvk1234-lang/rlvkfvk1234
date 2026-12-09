@@ -242,7 +242,7 @@
   .seg-btn {
     min-width: 0;
     border: 1.5px solid #9d6d3b; background: #f2dec0; color: #3c210b;
-    border-radius: 10px; padding: 7px 6px; font-size: 12px; font-weight: 800; cursor: pointer;
+    border-radius: 10px; padding: 5px 4px; font-size: 12px; font-weight: 800; cursor: pointer;
   }
   .seg-btn.sel {
     border-color: #6b3b18; background: #fff3dc; color: #5c2808;
@@ -251,7 +251,7 @@
   .setup-chips {
     display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%;
   }
-  .mini-oct { width: 28px; height: 28px; display: block; flex-shrink: 1; }
+  .mini-oct { width: 33px; max-width: 22%; height: auto; aspect-ratio: 1 / 1; display: block; flex-shrink: 1; }
   .mini-gap { width: 5px; height: 2px; border-radius: 2px; background: rgba(120,86,54,0.35); flex-shrink: 0; }
   .rules-box {
     margin-top: 10px;
@@ -3072,13 +3072,13 @@
 
   // --- 설정창 선명한 SVG 팔각 장기알 차림 버튼 렌더링 ---
   function miniOctSVG(ch, isCho) {
-    const col = isCho ? '#047857' : '#dc2626';
-    const bd = isCho ? '#065f46' : '#991b1b';
+    const col = isCho ? '#065f46' : '#b91c1c';
+    const bd = isCho ? '#022c22' : '#7f1d1d';
     return `<svg class="mini-oct" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
       <polygon points="12,3 28,3 37,12 37,28 28,37 12,37 3,28 3,12" fill="#cbd5e1" transform="translate(0,1.4)"/>
-      <polygon points="12,3 28,3 37,12 37,28 28,37 12,37 3,28 3,12" fill="#ffffff" stroke="${bd}" stroke-width="2"/>
-      <polygon points="13.5,6.5 26.5,6.5 33.5,13.5 33.5,26.5 26.5,33.5 13.5,33.5 6.5,26.5 6.5,13.5" fill="none" stroke="${col}" stroke-opacity="0.3" stroke-width="1"/>
-      <text x="20" y="21" text-anchor="middle" dominant-baseline="central" fill="${col}" font-family="Hahmlet, Batang, serif" font-size="18.5" font-weight="700">${ch}</text>
+      <polygon points="12,3 28,3 37,12 37,28 28,37 12,37 3,28 3,12" fill="#ffffff" stroke="${bd}" stroke-width="2.6"/>
+      <polygon points="13.5,6.5 26.5,6.5 33.5,13.5 33.5,26.5 26.5,33.5 13.5,33.5 6.5,26.5 6.5,13.5" fill="none" stroke="${col}" stroke-opacity="0.45" stroke-width="1.2"/>
+      <text x="20" y="21" text-anchor="middle" dominant-baseline="central" fill="${col}" stroke="${col}" stroke-width="0.65" paint-order="stroke" font-family="Hahmlet, Batang, serif" font-size="22" font-weight="900">${ch}</text>
     </svg>`;
   }
   function renderSetupChips(groupId, isCho, curVal) {

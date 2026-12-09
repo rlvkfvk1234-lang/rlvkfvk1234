@@ -9,7 +9,7 @@
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
 - 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다(게임은 pitch 0.25 / rate 1.45 전송).
 - 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — `AudioTrack`(44100Hz/16bit/mono, `USAGE_MEDIA`/`CONTENT_TYPE_MUSIC`, `MODE_STREAM` 스트리밍)으로 파형을 직접 합성해 재생한다. Web Audio 가 WebView 에서 무음이던 문제와, 삼성 게임 부스터 등이 `USAGE_GAME` 을 무음 처리하던 문제를 함께 피한다.
-  - `playEnter()`: "뜨르르른~" 5음 아르페지오(D4·E4·G4·A4·D5, 약 0.9초). `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
+  - `playEnter()`: **가야금·어쿠스틱 현악 화음**(Karplus-Strong 발현 모델, D4·F#4·D5·E5 를 0.11초 간격으로, 약 1.45초). 딜레이 버퍼 길이 N = SR/freq 를 저역 통과 노이즈(DC 제거)로 채우고 `0.996` 감쇠 + 인접 샘플 평균으로 울린다. 삼각파 오실레이터 아르페지오(1.0.7 이전)는 전자음이라 걷어냈다. `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
   - `playSlidingDoor()`: 대국실 입장 한옥 나무 미닫이문 "드르르륵- 탁!" (0~0.42초 레일 마찰 노이즈 밴드패스 640→320Hz + 0.42초 지점 문설주 타격 185→62Hz).
 - 착수음(Web Audio, 1.0.7): `playClack(heavy, pieceType)` 가 기물별로 다르게 울린다.
   - 졸(P)·사(A)·왕(K): 나무판 위를 "스윽~" 미끄러지는 소리(밴드패스 노이즈 760→340Hz + 가벼운 안착음)
@@ -20,6 +20,8 @@
 - 이동 불가(1.0.8): `playInvalidMove()` — 기물을 고른 뒤 갈 수 없는 칸을 터치하면 `'이동 불가!'`(pitch 0.25 / rate 1.45) 음성만 낸다 (1.0.7의 톱니 118→64Hz 거절음은 뺐다)
 - 음성 문구(1.0.8): `'영차, 장군!'`, `'영차, 멍군!'`, `'영차, 한 수 쉼!'` (pitch 0.25 / rate 1.45)
 - 전자음 제거(1.0.8): 장군(`playAlert('check')`)·멍군(`playAlert('meong')`)·한 수 쉼(`playYoungCha()`)·이동 불가(`playInvalidMove()`)에서 음성 앞에 나던 오실레이터 효과음을 모두 빼고 음성만 남겼다. 장군·멍군 손 타격의 폭탄음(`playBombImpact()`)은 `triggerPieceAnim` 경로에서 그대로 유지.
+- 로비·인게임 제목(1.0.8): `.lob-brand` / `.brand` 를 Pretendard·Noto Sans KR 900 굵기로. 로비는 `#2b1405` 20px, 인게임은 흰색 + 진한 그림자 16.5px.
+- 로비 포진 버튼(1.0.8): 팔각 장기알(`.mini-oct`) 33px(`max-width: 22%`), 테두리·한자를 더 진하고 굵게.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사
 
 ## 빌드
