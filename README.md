@@ -3,22 +3,32 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `14` / versionName `1.0.13`
+- 버전: versionCode `15` / versionName `1.0.14`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
 - 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다.
   - 1.0.13: `initTts()` 가 `setLanguage(Locale.KOREAN)` 뒤 `getVoices()` 를 훑어 **한국어 남성 보이스**(구글 TTS `ko-kr-x-ism-*` / `ko-kr-x-kod-*`, 그 외 이름·feature 의 `male`·`man`·`kor-m`, `female` 은 제외)를 골라 `setVoice()` 로 고정한다. 음성 데이터 미설치(`notInstalled`) 보이스는 감점하고 로컬 음성을 통신 음성보다 먼저 고른다. 남성 보이스가 없으면 기본 한국어 보이스를 그대로 쓴다. 게임은 pitch `0.36` / rate `1.18` 전송(`'영차, 장군!'`·`'영차, 멍군!'`·`'영차, 한 수 쉼!'`·`'이동 불가!'`).
-- 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — `AudioTrack`(44100Hz/16bit/mono, `USAGE_MEDIA`/`CONTENT_TYPE_MUSIC`, `MODE_STREAM` 스트리밍)으로 파형을 직접 합성해 재생한다. Web Audio 가 WebView 에서 무음이던 문제와, 삼성 게임 부스터 등이 `USAGE_GAME` 을 무음 처리하던 문제를 함께 피한다.
+- 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — 착수음·장군음은 1.0.14부터 **`SoundPool` + 실제 녹음 MP3**(`res/raw`), 입장음·미닫이문은 기존 `AudioTrack` 합성음을 그대로 쓴다. Web Audio 가 WebView 에서 무음이던 문제와, 삼성 게임 부스터 등이 `USAGE_GAME` 을 무음 처리하던 문제를 함께 피한다.
+  - **1.0.14 착수음 교체**: 1.0.13의 네이티브 합성음(`AudioTrack`)이 기기에서 무음으로 사라져, 실제 녹음된 원목 효과음 MP3 로 바꿨다. `initSoundPool()` 이 `onCreate()` 에서 5개 파일을 미리 로드하고(`AudioAttributes`: `USAGE_MEDIA` / `CONTENT_TYPE_SONIFICATION`, `maxStreams = 6`), `onDestroy()` 에서 `release()` 한다. 합성기 `synthClack()`·`synthBomb()` 과 그 보조 함수들은 지웠다.
+    | 기물 | 파일 | 재생 rate | 소리 |
+    |---|---|---|---|
+    | 졸(S)·사(G)·왕(K) | `res/raw/sfx_slide.mp3` | 1.00 | 나무판 위를 스윽~ 미끄러지는 원목 소리 |
+    | 차(R)·포(P) | `res/raw/sfx_chariot.mp3` | 0.95 | 단단하고 묵직한 원목 보드 타격 |
+    | 상(E) | `res/raw/sfx_elephant.mp3` | 0.88 | 가장 묵직한 원목 "쿵!" |
+    | 마(H) | `res/raw/sfx_horse.mp3` | 0.95 | 묵직한 나무 보드 타격 |
+    | 장군·멍군 | `res/raw/sfx_bomb.mp3` | 0.85 | 손이 판을 내리치는 강타 "쾅!" |
+  - 음원 출처: `downloads/janggi-sfx/` 의 실제 녹음(무료 CC0) — `sfx_slide_trimmed.mp3`(원본 `fs_801350` 나무판 미끄러짐), `fs_670316`(Wood Knock Clean Close), `fs_536768`, `fs_506718`, `fs_449955`. 앱에 넣을 때 앞뒤 무음을 자르고(상 108ms 등) 40Hz 하이패스·페이드 후 **30ms 최대 RMS 기준 -13.5dBFS(미끄러짐 -14.5dBFS, 폭탄 -6dBFS)로 음량을 맞춰** 넣었다(원본 피크 편차 15dB → 기기에서 기물별 음량이 튀지 않게).
+  - 1.0.13 추가: `playClack(pieceType)` — 기물별 **리얼 나무 착수음**을 네이티브에서 합성한다(사인·삼각파 없음, 짧은 노이즈 임펄스 + 2차 목재 공명 + DC 제거).
   - `playEnter()`: **가야금·어쿠스틱 현악 화음**(Karplus-Strong 발현 모델, D4·F#4·D5·E5 를 0.11초 간격으로, 약 1.45초). 딜레이 버퍼 길이 N = SR/freq 를 저역 통과 노이즈(DC 제거)로 채우고 `0.996` 감쇠 + 인접 샘플 평균으로 울린다. 삼각파 오실레이터 아르페지오(1.0.7 이전)는 전자음이라 걷어냈다. `enterSoundPlayed` 가드로 앱 실행 중 1회만 울리고, `WebViewClient.onPageFinished` 에서도 자동 호출한다.
   - `playSlidingDoor()`: 대국실 입장 한옥 나무 미닫이문 "드르르륵- 탁!" (0~0.42초 레일 마찰 노이즈 밴드패스 640→320Hz + 0.42초 지점 문설주 타격 185→62Hz).
-  - 1.0.13 추가: `playClack(pieceType)` — 기물별 **리얼 나무 착수음**을 네이티브에서 합성한다(사인·삼각파 없음, 짧은 노이즈 임펄스 + 2차 목재 공명 + DC 제거).
+  - 1.0.13(1.0.14에서 폐기): `playClack(pieceType)` — 기물별 **리얼 나무 착수음**을 네이티브에서 합성한다(사인·삼각파 없음, 짧은 노이즈 임펄스 + 2차 목재 공명 + DC 제거). 아래 합성 파라미터는 1.0.14에서 실제 녹음 MP3 로 교체되며 삭제됨.
     - 졸(S)·사(G)·왕(K): 나무판 위를 스윽 미끄러져 작게 '톡' (0.16초, 700~1200Hz 나뭇결 마찰 + 원목 안착)
     - 상(E): 묵직한 나무알을 콱 (0.14초, 120~300Hz 판 울림 + 목재 크랙)
     - 마(H): 스윽 끌다 탁 (0.15초, 0~0.07초 마찰 뒤 0.06초 타격)
     - 차(R)·포(P): 경질 원목 '딱!' (0.10초, 280~900Hz 공명)
-  - 1.0.13 추가: `playBomb()` — 장군·멍군 손 타격 "쾅!!" (0.42초, 350~900Hz 북·나무판 바디 + 90~130Hz 초저음 + 폭발 공기압 노이즈).
-- 착수음(Web Audio 대체 경로, 1.0.13): `playClack(heavy, pieceType)` 와 `playBombImpact()` 는 `window.AndroidAudio.playClack(pt)` / `playBomb()` 이 있으면 그것만 쓰고, 없는 환경(브라우저 미리보기)에서만 Web Audio 로 같은 소리를 흉내 낸다.
+  - 1.0.13(1.0.14에서 폐기): `playBomb()` — 장군·멍군 손 타격 "쾅!!" (0.42초, 350~900Hz 북·나무판 바디 + 90~130Hz 초저음 + 폭발 공기압 노이즈).
+- 착수음(Web Audio 대체 경로, 1.0.13 / 앱 빌드에는 1.0.14부터 네이티브 SoundPool 이 먼저 잡힌다): `playClack(heavy, pieceType)` 와 `playBombImpact()` 는 `window.AndroidAudio.playClack(pt)` / `playBomb()` 이 있으면 그것만 쓰고, 없는 환경(브라우저 미리보기)에서만 Web Audio 로 같은 소리를 흉내 낸다.
 - 음성 문구(1.0.9 → 1.0.13): `'영차, 장군!'`, `'영차, 멍군!'`, `'영차, 한 수 쉼!'`, `'이동 불가!'` 모두 pitch `0.36` / rate `1.18`. 1.0.13 은 기본 여성 보이스 대신 **한국어 남성 보이스**를 골라 쓰므로 같은 pitch 에서도 톤이 굵게 들린다.
 - 전자음 제거(1.0.8): 장군(`playAlert('check')`)·멍군(`playAlert('meong')`)·한 수 쉼(`playYoungCha()`)·이동 불가(`playInvalidMove()`)에서 음성 앞에 나던 오실레이터 효과음을 모두 빼고 음성만 남겼다. 장군·멍군 손 타격의 폭탄음(`playBombImpact()`)은 `triggerPieceAnim` 경로에서 그대로 유지.
 - 로비·인게임 제목(1.0.8): `.lob-brand` / `.brand` 를 Pretendard·Noto Sans KR 900 굵기로. 로비는 `#2b1405` 20px, 인게임은 흰색 + 진한 그림자 16.5px.

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import android.media.SoundPool;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -54,7 +55,7 @@ import java.util.Set;
 /**
  * '장기 노(로)가다' 앱 본체.
  * assets/index.html 게임을 WebView 로 띄우고, 광고(AdMob), 달 충전(Google Play 인앱결제),
- * 한국어 음성 안내(TTS), 효과음(AudioTrack)을 JavaScript 브리지
+ * 한국어 음성 안내(TTS), 효과음(SoundPool·AudioTrack)을 JavaScript 브리지
  * (AndroidAds / AndroidBilling / AndroidTTS / AndroidAudio)로 연결한다.
  */
 public class MainActivity extends AppCompatActivity {
@@ -79,6 +80,15 @@ public class MainActivity extends AppCompatActivity {
     private volatile boolean enterSoundPlayed = false;
     /** 효과음 합성 샘플레이트 (16비트 모노 PCM) */
     private static final int SAMPLE_RATE = 44_100;
+
+    // ---- 착수음 (네이티브 SoundPool — 실제 녹음 원목 소리) ----
+    /** res/raw 의 실제 녹음 MP3 를 미리 올려 두고 지연 없이 재생하는 플레이어. */
+    private SoundPool soundPool;
+    private int sfxSlideId;     // 졸(S) · 사(G) · 왕(K) — 나무판 위를 스윽~ 톡
+    private int sfxChariotId;   // 차(R) · 포(P) — 단단하고 묵직한 원목 보드 타격
+    private int sfxElephantId;  // 상(E) — 가장 묵직한 원목 "쿵!"
+    private int sfxHorseId;     // 마(H) — 묵직한 나무 보드 타격
+    private int sfxBombId;      // 장군 · 멍군 — 손이 판을 내리치는 강타
 
     // ---- 광고 ----
     private InterstitialAd interstitialAd;
@@ -130,6 +140,8 @@ public class MainActivity extends AppCompatActivity {
 
         // 한국어 TTS 엔진 초기화 (WebView 의 speechSynthesis 는 안드로이드에서 동작하지 않아 네이티브 TTS 로 읽어 준다)
         initTts();
+        // 착수음(실제 녹음 원목 MP3) 플레이어 초기화 — 첫 수부터 바로 울리도록 미리 로드한다.
+        initSoundPool();
         // AdMob 초기화 후 첫 전면 광고를 미리 받아 둔다.
         MobileAds.initialize(this, initializationStatus -> loadInterstitial());
         // 인앱결제 클라이언트 연결 (첫 구매 때 기다리지 않도록 미리 붙여 둔다)
@@ -264,14 +276,81 @@ public class MainActivity extends AppCompatActivity {
         playPcm(synthSlidingDoor());
     }
 
-    /** 기물을 판에 놓는 소리. pieceType 은 S 졸·병 / G 사 / K 왕 / E 상 / H 마 / R 차 / P 포. */
-    void playClackSound(String pieceType) {
-        playPcm(synthClack(pieceType));
+    /**
+     * 착수음 플레이어 준비. res/raw 의 실제 녹음 원목 MP3 5개를 미리 로드해 둔다.
+     * USAGE_MEDIA / CONTENT_TYPE_SONIFICATION 으로 두어 게임 부스터·사운드 어시스턴트가
+     * 효과음을 무음 처리하는 경우를 피하고, 기기 미디어 볼륨을 그대로 따른다.
+     */
+    private void initSoundPool() {
+        if (soundPool != null) return;
+        try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            soundPool = new SoundPool.Builder()
+                    .setMaxStreams(6)
+                    .setAudioAttributes(attrs)
+                    .build();
+            soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
+                if (status != 0) {
+                    Log.w(TAG, "효과음 로드 실패: id=" + sampleId + ", status=" + status);
+                }
+            });
+            sfxSlideId = soundPool.load(this, R.raw.sfx_slide, 1);
+            sfxChariotId = soundPool.load(this, R.raw.sfx_chariot, 1);
+            sfxElephantId = soundPool.load(this, R.raw.sfx_elephant, 1);
+            sfxHorseId = soundPool.load(this, R.raw.sfx_horse, 1);
+            sfxBombId = soundPool.load(this, R.raw.sfx_bomb, 1);
+            Log.i(TAG, "착수음 SoundPool 준비: slide=" + sfxSlideId + " chariot=" + sfxChariotId
+                    + " elephant=" + sfxElephantId + " horse=" + sfxHorseId + " bomb=" + sfxBombId);
+        } catch (Throwable t) {
+            Log.w(TAG, "착수음 SoundPool 초기화 실패: " + t.getMessage());
+            soundPool = null;
+        }
     }
 
-    /** 장군·멍군처럼 손이 판을 내리치는 순간의 묵직한 강타음. */
+    /**
+     * SoundPool 효과음 하나를 재생한다.
+     * rate 가 1 보다 작으면 낮고 느리게(더 묵직하게) 들린다.
+     */
+    private void playSfx(int soundId, int priority, float rate) {
+        SoundPool pool = soundPool;
+        if (pool == null || soundId == 0) return;
+        try {
+            pool.play(soundId, 1.0f, 1.0f, priority, 0, rate);
+        } catch (Throwable t) {
+            Log.w(TAG, "효과음 재생 실패: " + t.getMessage());
+        }
+    }
+
+    /** 기물을 판에 놓는 소리. pieceType 은 S 졸·병 / G 사 / K 왕 / E 상 / H 마 / R 차 / P 포. */
+    void playClackSound(String pieceType) {
+        String pt = (pieceType == null || pieceType.trim().isEmpty())
+                ? "R" : pieceType.trim().toUpperCase(Locale.ROOT);
+        switch (pt) {
+            case "S": // 졸·병
+            case "G": // 사
+            case "K": // 왕
+                playSfx(sfxSlideId, 1, 1.0f);
+                break;
+            case "E": // 상 — 가장 묵직한 원목 "쿵!"
+                playSfx(sfxElephantId, 1, 0.88f);
+                break;
+            case "H": // 마 — 묵직한 나무 보드 타격
+                playSfx(sfxHorseId, 1, 0.95f);
+                break;
+            case "R": // 차
+            case "P": // 포
+            default:  // 그 밖의 값도 차·포 소리로
+                playSfx(sfxChariotId, 1, 0.95f);
+                break;
+        }
+    }
+
+    /** 장군·멍군처럼 손이 판을 내리치는 순간의 묵직한 강타음. 0.85배속으로 더 무겁게. */
     void playBombSound() {
-        playPcm(synthBomb());
+        playSfx(sfxBombId, 2, 0.85f);
     }
 
     /**
@@ -491,238 +570,6 @@ public class MainActivity extends AppCompatActivity {
             out[i] = (short) Math.round(v * 32767f);
         }
         return out;
-    }
-
-    /**
-     * 기기·기물별 착수음 합성. pieceType 은 S 졸·병 / G 사 / K 왕 / E 상 / H 마 / R 차 / P 포.
-     * 사인·삼각파는 쓰지 않는다. 실제 나무 타격처럼 (1) 아주 짧은 광대역 충격 노이즈와
-     * (2) 그 충격이 나무 몸통·판을 울리는 2차 공명(저역·대역 필터)만으로 만든다.
-     */
-    private static short[] synthClack(String pieceType) {
-        String pt = (pieceType == null || pieceType.isEmpty())
-                ? "R" : pieceType.toUpperCase(Locale.ROOT);
-        switch (pt) {
-            case "S": // 졸·병
-            case "G": // 사
-            case "K": // 왕
-                return synthSlideTok();
-            case "E": // 상
-                return synthHeavySlam();
-            case "H": // 마
-                return synthSlideStrike();
-            default:  // 차(R)·포(P)
-                return synthSharpTap();
-        }
-    }
-
-    /**
-     * 2차 필터(0=저역, 1=대역, 2=고역)를 src 에 걸어 mix 의 start 위치에 amp 배로 더한다.
-     * 중심주파수는 f0 → f1 로 서서히 움직인다(같으면 고정). 32샘플마다 계수를 다시 계산한다.
-     * 나무판·나무몸통의 공명을 이 필터로 만들어 전자음이 아닌 목재 질감을 낸다.
-     */
-    private static void addFiltered(float[] mix, int start, float[] src, int type,
-                                    double f0, double f1, double q, double amp) {
-        int len = src.length;
-        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-        double b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
-        for (int i = 0; i < len; i++) {
-            if (i % 32 == 0) {
-                double p = len > 1 ? (double) i / (len - 1) : 0;
-                double fc = f0 + (f1 - f0) * p;
-                double w0 = 2.0 * Math.PI * fc / SAMPLE_RATE;
-                double cw = Math.cos(w0), sw = Math.sin(w0);
-                double alpha = sw / (2.0 * q);
-                double a0 = 1.0 + alpha;
-                if (type == 0) {            // 저역
-                    b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2;
-                } else if (type == 1) {      // 대역 (0dB 피크)
-                    b0 = alpha; b1 = 0; b2 = -alpha;
-                } else {                     // 고역
-                    b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2;
-                }
-                b0 /= a0; b1 /= a0; b2 /= a0;
-                a1 = (-2 * cw) / a0; a2 = (1 - alpha) / a0;
-            }
-            double x = src[i];
-            double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-            x2 = x1; x1 = x;
-            y2 = y1; y1 = y;
-            int idx = start + i;
-            if (idx >= 0 && idx < mix.length) mix[idx] += (float) (amp * y);
-        }
-    }
-
-    /**
-     * 타격 충격 노이즈: 세게 시작해 tauMs 로 식는 노이즈. lpHz 1차 저역으로 단단함을 조절한다.
-     * (사인파 대신 이것을 여기 신호로 써서 나무가 "툭" 맞는 물리적 임펄스를 만든다)
-     */
-    private static float[] noiseImpact(double ms, double tauMs, double lpHz, long seed, double amp) {
-        int n = Math.max(8, (int) Math.round(SAMPLE_RATE * ms / 1000.0));
-        float[] out = new float[n];
-        Random rnd = new Random(seed);
-        double a = 1.0 - Math.exp(-2.0 * Math.PI * lpHz / SAMPLE_RATE);
-        double lp = 0;
-        for (int i = 0; i < n; i++) {
-            double t = (double) i / SAMPLE_RATE;
-            double env = Math.exp(-t / (tauMs / 1000.0));
-            double white = rnd.nextDouble() * 2 - 1;
-            lp += a * (white - lp);
-            out[i] = (float) (amp * env * lp);
-        }
-        return out;
-    }
-
-    /**
-     * 마찰 노이즈: 부드럽게 커졌다가 끝에서 사라지는 나뭇결 스침.
-     * 결(grain)을 저역 노이즈로 변조해 일정한 "쉬이익" 전자음이 되지 않게 한다.
-     */
-    private static float[] frictionNoise(double ms, long seed) {
-        int n = Math.max(8, (int) Math.round(SAMPLE_RATE * ms / 1000.0));
-        float[] out = new float[n];
-        Random rnd = new Random(seed);
-        double grain = 0;
-        for (int i = 0; i < n; i++) {
-            double p = (double) i / n;
-            double swell = Math.sin(Math.min(1.0, p / 0.30) * Math.PI * 0.5);
-            double fall = Math.pow(1.0 - p, 0.45);
-            grain += 0.0025 * ((rnd.nextDouble() * 2 - 1) - grain);
-            double mod = 0.70 + 5.0 * Math.abs(grain);
-            out[i] = (float) ((rnd.nextDouble() * 2 - 1) * swell * fall * mod);
-        }
-        return out;
-    }
-
-    /** DC 제거 (1차 고역). 남은 직류로 인한 "움찔"을 없앤다. */
-    private static void dcBlock(float[] mix) {
-        double prevX = 0, prevY = 0;
-        for (int i = 0; i < mix.length; i++) {
-            double x = mix[i];
-            double y = x - prevX + 0.995 * prevY;
-            prevX = x; prevY = y;
-            mix[i] = (float) y;
-        }
-    }
-
-    /** 부드러운 포화 — 나무 타격의 단단함과 음량을 올린다. */
-    private static void softClip(float[] mix, double drive) {
-        double norm = Math.tanh(drive);
-        for (int i = 0; i < mix.length; i++) {
-            mix[i] = (float) (Math.tanh(mix[i] * drive) / norm);
-        }
-    }
-
-    /** 끝부분 페이드를 걸어 딱 끊기는 느낌을 없앤다. */
-    private static void fadeTail(float[] mix, double seconds) {
-        int n = Math.min(mix.length, (int) Math.round(SAMPLE_RATE * seconds));
-        for (int i = 0; i < n; i++) {
-            double g = 0.5 * (1 + Math.cos(Math.PI * i / (double) n));
-            int idx = mix.length - 1 - i;
-            mix[idx] *= (float) g;
-        }
-    }
-
-    /** 졸(S)·병 / 사(G) / 왕(K): 나무판 위를 스윽 미끄러져 작게 '톡' 놓이는 소리 (약 0.16초). */
-    private static short[] synthSlideTok() {
-        float[] mix = new float[(int) Math.round(SAMPLE_RATE * 0.16)];
-        // 1) 700~1200Hz 나뭇결 마찰이 부드럽게 커진다 (0 ~ 0.12초)
-        float[] fr = frictionNoise(120, 5101L);
-        addFiltered(mix, 0, fr, 1, 1150, 800, 1.5, 0.34);
-        // 2) 끝에 작은 원목이 판에 내려앉는 '톡' (0.104초)
-        int at = (int) Math.round(SAMPLE_RATE * 0.104);
-        float[] burst = noiseImpact(4.0, 1.8, 10000, 5102L, 1.0);
-        addFiltered(mix, at, burst, 2, 2400, 2400, 0.7, 0.26);
-        float[] body = noiseImpact(24.0, 9.0, 6000, 5103L, 1.0);
-        addFiltered(mix, at, body, 1, 760, 700, 1.6, 0.75);
-        addFiltered(mix, at, body, 0, 340, 300, 2.2, 0.55);
-        addFiltered(mix, at, burst, 0, 1250, 1150, 3.0, 0.18);
-        dcBlock(mix);
-        softClip(mix, 1.3);
-        return toPcm16(mix, 0.80f);
-    }
-
-    /** 상(E): 크고 묵직한 나무알을 콱 내려찍는 소리 (약 0.14초, 120~260Hz 판 울림). */
-    private static short[] synthHeavySlam() {
-        float[] mix = new float[(int) Math.round(SAMPLE_RATE * 0.14)];
-        // 1) 단단한 목재 타격 크랙
-        float[] crack = noiseImpact(3.0, 1.0, 11000, 5201L, 1.0);
-        addFiltered(mix, 0, crack, 2, 1200, 1200, 0.7, 0.60);
-        // 2) 나무판이 받는 묵직한 울림 — 긴 노이즈를 저역 공명에 통과시켜 "쿵" 하고 남는다
-        float[] boom = noiseImpact(90.0, 38.0, 1600, 5202L, 1.0);
-        addFiltered(mix, 0, boom, 0, 300, 250, 2.2, 1.05);
-        addFiltered(mix, 0, boom, 0, 620, 540, 1.6, 0.55);
-        addFiltered(mix, 0, boom, 1, 1100, 950, 1.5, 0.30);
-        // 3) 낮은 목재 몸통의 중심음
-        float[] core = noiseImpact(14.0, 6.0, 900, 5203L, 1.0);
-        addFiltered(mix, 0, core, 1, 150, 140, 6.0, 0.45);
-        dcBlock(mix);
-        softClip(mix, 1.4);
-        return toPcm16(mix, 1.0f);
-    }
-
-    /** 마(H): 스윽 끌다가 탁 찍는 2단 나무 소리 (약 0.15초). */
-    private static short[] synthSlideStrike() {
-        float[] mix = new float[(int) Math.round(SAMPLE_RATE * 0.15)];
-        // 1) 0 ~ 0.07초 짧은 마찰
-        float[] fr = frictionNoise(70, 5301L);
-        addFiltered(mix, 0, fr, 1, 950, 1400, 1.3, 0.34);
-        // 2) 0.06초 지점에 단단한 목재 '탁!'
-        int at = (int) Math.round(SAMPLE_RATE * 0.060);
-        float[] crack = noiseImpact(2.4, 0.9, 11000, 5302L, 1.0);
-        addFiltered(mix, at, crack, 2, 1500, 1500, 0.7, 0.55);
-        float[] body = noiseImpact(52.0, 22.0, 5000, 5303L, 1.0);
-        addFiltered(mix, at, body, 1, 620, 560, 1.5, 0.75);
-        addFiltered(mix, at, body, 1, 1000, 900, 1.6, 0.55);
-        addFiltered(mix, at, body, 0, 380, 320, 2.0, 0.55);
-        float[] core = noiseImpact(12.0, 5.0, 800, 5304L, 1.0);
-        addFiltered(mix, at, core, 1, 260, 240, 5.0, 0.30);
-        dcBlock(mix);
-        softClip(mix, 1.3);
-        return toPcm16(mix, 0.95f);
-    }
-
-    /** 차(R)·포(P): 단단하고 명쾌한 경질 원목 '딱!' (약 0.10초, 280~900Hz 목재 공명). */
-    private static short[] synthSharpTap() {
-        float[] mix = new float[(int) Math.round(SAMPLE_RATE * 0.10)];
-        // 1) 선명한 타격 어택
-        float[] crack = noiseImpact(2.0, 0.7, 12000, 5401L, 1.0);
-        addFiltered(mix, 0, crack, 2, 1900, 1900, 0.7, 0.65);
-        // 2) 280~900Hz 목재 공명
-        float[] body = noiseImpact(45.0, 16.0, 7000, 5402L, 1.0);
-        addFiltered(mix, 0, body, 1, 620, 560, 1.5, 0.80);
-        addFiltered(mix, 0, body, 1, 1050, 950, 1.6, 0.60);
-        addFiltered(mix, 0, body, 0, 400, 340, 1.9, 0.55);
-        addFiltered(mix, 0, body, 1, 1700, 1550, 1.5, 0.25);
-        addFiltered(mix, 0, body, 1, 520, 490, 4.0, 0.22);
-        float[] core = noiseImpact(9.0, 4.0, 700, 5403L, 1.0);
-        addFiltered(mix, 0, core, 1, 320, 300, 5.0, 0.30);
-        dcBlock(mix);
-        softClip(mix, 1.5);
-        return toPcm16(mix, 0.95f);
-    }
-
-    /** 장군·멍군 손 타격: 묵직한 북·나무판 강타 '쾅!!' (약 0.42초, 초저음 + 폭발 공기압). */
-    private static short[] synthBomb() {
-        float[] mix = new float[(int) Math.round(SAMPLE_RATE * 0.42)];
-        // 1) 내리치는 순간의 타격 어택
-        float[] click = noiseImpact(3.0, 1.2, 12000, 5501L, 1.0);
-        addFiltered(mix, 0, click, 2, 900, 900, 0.7, 0.85);
-        // 2) 북·나무판 바디 충격 (휴대폰 스피커에서도 들리는 350~900Hz 포함)
-        float[] body = noiseImpact(150.0, 65.0, 2600, 5502L, 1.0);
-        addFiltered(mix, 0, body, 1, 430, 350, 1.1, 1.35);
-        addFiltered(mix, 0, body, 1, 900, 760, 1.1, 0.85);
-        addFiltered(mix, 0, body, 0, 220, 170, 1.8, 0.90);
-        // 3) 초저음 울림
-        float[] boom = noiseImpact(240.0, 130.0, 700, 5503L, 1.0);
-        addFiltered(mix, 0, boom, 0, 130, 90, 1.5, 0.95);
-        addFiltered(mix, 0, boom, 1, 90, 52, 5.0, 0.55);
-        // 4) 폭발 공기압이 밀려오는 저역 노이즈
-        float[] air = noiseImpact(380.0, 140.0, 900, 5504L, 1.0);
-        addFiltered(mix, 0, air, 0, 300, 180, 1.0, 0.85);
-        addFiltered(mix, 0, air, 0, 160, 110, 1.1, 0.70);
-        dcBlock(mix);
-        softClip(mix, 1.4);
-        fadeTail(mix, 0.03);
-        return toPcm16(mix, 1.0f);
     }
 
     /** 게임(JavaScript)에서 호출하는 효과음 다리. */
@@ -1070,13 +917,28 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        if (soundPool != null) soundPool.autoPause();
         if (webView != null) webView.onPause();
         super.onPause();
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (soundPool != null) soundPool.autoResume();
+        if (webView != null) webView.onResume();
+    }
+
+    @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (soundPool != null) {
+            try {
+                soundPool.release();
+            } catch (Exception ignored) {
+            }
+            soundPool = null;
+        }
         if (tts != null) {
             try {
                 tts.stop();
