@@ -1086,36 +1086,34 @@
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }
+  function playVoiceSafe(key, fallbackText) {
+    if (!soundOn) return;
+    if (window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
+      try { window.AndroidAudio.playVoice(key); return; } catch (_) {}
+    }
+    if (fallbackText) speakKo(fallbackText);
+  }
   function playAlert(kind) {
-    const ctx = getCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
+    if (!soundOn) return;
     if (kind === 'check') {
-      if (soundOn && window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
-        try { window.AndroidAudio.playVoice('check'); return; } catch (_) {}
-      }
-      speakKo('영차, 장군!', 0.58, 1.0);
+      playVoiceSafe('check', '여엉촤, 장군!');
       return;
     }
     if (kind === 'meong') {
-      if (soundOn && window.AndroidAudio && typeof window.AndroidAudio.playVoice === 'function') {
-        try { window.AndroidAudio.playVoice('meong'); return; } catch (_) {}
-      }
-      speakKo('영차, 멍군!', 0.58, 1.0);
+      playVoiceSafe('meong', '여엉촤, 멍군!');
       return;
     }
-    // win / 외통수 팡파르
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((f, idx) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(f, t + idx * 0.09);
-      g.gain.setValueAtTime(0.24, t + idx * 0.09);
-      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.09 + 0.28);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(t + idx * 0.09); o.stop(t + idx * 0.09 + 0.30);
-    });
+    if (kind === 'win') {
+      playVoiceSafe('win', '외통승!');
+      return;
+    }
+    if (kind === 'lose') {
+      playVoiceSafe('lose', '외통패!');
+      return;
+    }
+    if (kind === 'shop') {
+      playClack(false, 'R');
+    }
   }
 
   // --- 상수 & 기물 정의 ---
@@ -1317,9 +1315,11 @@
         if (choStage < 3) {
           choStage++;
           choTime = TIME_STAGES[choStage];
-          const label = choStage === 1 ? '초 2분!' : choStage === 2 ? '초 1분!' : '초 30초 초읽기!';
+          const label = choStage === 1 ? '초 2분 남았습니다!' : choStage === 2 ? '초 1분 남았습니다!' : '초 30초 초읽기!';
           showBanner(label);
-          if (choStage === 3) speakKo('30초 초읽기를 시작합니다');
+          if (choStage === 1) playVoiceSafe('time2m', '2분 남았습니다');
+          else if (choStage === 2) playVoiceSafe('time1m', '1분 남았습니다');
+          else if (choStage === 3) playVoiceSafe('time30s', '30초 초읽기를 시작합니다');
         } else if (choByoyomi > 1) {
           choByoyomi--;
           choTime = 30;
@@ -1329,9 +1329,8 @@
           return 'timeout';
         }
       }
-      if (choTime <= 10 && choTime >= 1) {
-        playTick();
-        if (choStage === 3) speakKo(KO_COUNT[choTime]);
+      if (choTime <= 10 && choTime >= 1 && choStage === 3) {
+        playVoiceSafe('cnt' + choTime, KO_COUNT[choTime]);
       }
     } else {
       hanTime--;
@@ -1339,9 +1338,13 @@
         if (hanStage < 3) {
           hanStage++;
           hanTime = TIME_STAGES[hanStage];
-          const label = hanStage === 1 ? '한 2분!' : hanStage === 2 ? '한 1분!' : '한 30초 초읽기!';
+          const label = hanStage === 1 ? '한 2분 남았습니다!' : hanStage === 2 ? '한 1분 남았습니다!' : '한 30초 초읽기!';
           showBanner(label);
-          if (hanStage === 3 && opponentType === 'human') speakKo('30초 초읽기를 시작합니다');
+          if (opponentType === 'human') {
+            if (hanStage === 1) playVoiceSafe('time2m', '2분 남았습니다');
+            else if (hanStage === 2) playVoiceSafe('time1m', '1분 남았습니다');
+            else if (hanStage === 3) playVoiceSafe('time30s', '30초 초읽기를 시작합니다');
+          }
         } else if (hanByoyomi > 1) {
           hanByoyomi--;
           hanTime = 30;
@@ -1351,9 +1354,8 @@
           return 'timeout';
         }
       }
-      if (hanTime <= 10 && hanTime >= 1 && opponentType === 'human') {
-        playTick();
-        if (hanStage === 3) speakKo(KO_COUNT[hanTime]);
+      if (hanTime <= 10 && hanTime >= 1 && opponentType === 'human' && hanStage === 3) {
+        playVoiceSafe('cnt' + hanTime, KO_COUNT[hanTime]);
       }
     }
     return 'ok';
@@ -1368,7 +1370,8 @@
       if (res === 'timeout') {
         gameOver = true;
         clearInterval(timerId); timerId = null;
-        playAlert('win');
+        const winSide = turn === CHO ? HAN : CHO;
+        playAlert(winSide === mySide ? 'win' : 'lose');
         if (turn === CHO) showEnd('한(漢) 시간승!', '초(楚)가 3분·2분·1분·30초(3회)를 모두 소진했습니다.');
         else showEnd('초(楚) 시간승!', '한(漢)이 3분·2분·1분·30초(3회)를 모두 소진했습니다.');
         updateUI();
@@ -1749,8 +1752,9 @@
     const inCheck = isInCheck(board, turn);
     if (oppMoves.length === 0) {
       gameOver = true;
-      const winner = turn === CHO ? '한(漢)' : '초(楚)';
-      playAlert('win');
+      const winSide = turn === CHO ? HAN : CHO;
+      const winner = winSide === CHO ? '초(楚)' : '한(漢)';
+      playAlert(winSide === mySide ? 'win' : 'lose');
       vib([40, 60, 80]);
       if (opponentType === 'human' && roomId) {
         rpc('janggi_finish_room', { p_room_id: roomId, p_winner: turn === CHO ? HAN : CHO, p_reason: inCheck ? '외통수' : '무수패' });
@@ -1766,7 +1770,7 @@
       const desc = choPts <= 10
         ? `기물패 · 초(楚) 기물 점수가 ${choPts.toFixed(1)}점(10점 이하)이 되었습니다.`
         : `기물패 · 한(漢) 기물 점수가 ${hanPts.toFixed(1)}점(9.5점 이하)이 되었습니다.`;
-      playAlert('win');
+      playAlert(wSide === mySide ? 'win' : 'lose');
       vib([40, 60, 80]);
       if (opponentType === 'human' && roomId) {
         rpc('janggi_finish_room', { p_room_id: roomId, p_winner: wSide, p_reason: '기물패' });
@@ -1802,9 +1806,9 @@
   function finishByPoints(reason) {
     const cs = calcSidePoints(CHO), hs = calcSidePoints(HAN);
     gameOver = true;
-    playAlert('win');
-    vib([40, 60, 80]);
     const wSide = cs > hs ? CHO : HAN;
+    playAlert(wSide === mySide ? 'win' : 'lose');
+    vib([40, 60, 80]);
     const winner = wSide === CHO ? '초(楚) 점수 승!' : '한(漢) 점수 승!';
     if (opponentType === 'human' && roomId) {
       rpc('janggi_finish_room', { p_room_id: roomId, p_winner: wSide, p_reason: reason });
@@ -3169,7 +3173,7 @@
     saveStore('jg_stars', myStars);
     saveStore('jg_checkin_date', lastCheckin);
     saveStore('jg_checkin_streak', checkinStreak);
-    playAlert('win');
+    playAlert('shop');
     syncShopUI();
   };
   const ADMOB_APP_ID = 'ca-app-pub-8350312636758479~1070190349';
@@ -3180,7 +3184,7 @@
     if (!moon) return;
     myStars += moon;
     saveStore('jg_stars', myStars);
-    playAlert('win');
+    playAlert('shop');
     syncShopUI();
     showBanner(`🌙 ${moon}개 Google Play 결제 완료!`, 2400);
   };
@@ -3214,7 +3218,7 @@
       saveStore('jg_ad_tkt_cnt', String(nextUsed));
       myTickets += 1;
       saveStore('jg_tickets', myTickets);
-      playAlert('win');
+      playAlert('shop');
       syncShopUI();
       showBanner(`📺 광고 보상! 대국권 +1판 (${nextUsed}/5)`);
     };
@@ -3242,7 +3246,7 @@
       myTickets += pan;
       saveStore('jg_stars', myStars);
       saveStore('jg_tickets', myTickets);
-      playAlert('win');
+      playAlert('shop');
       syncShopUI();
       showBanner(`대국권 +${pan}판 교환!`);
     };
@@ -3251,7 +3255,7 @@
     if (ownWood || myStars < 500) return;
     myStars -= 500; ownWood = true;
     saveStore('jg_stars', myStars); saveStore('jg_own_wood', '1');
-    playAlert('win');
+    playAlert('shop');
     syncShopUI();
     showBanner('나무 장기알 교환 완료!');
   };
@@ -3259,7 +3263,7 @@
     if (ownMetal || myStars < 500) return;
     myStars -= 500; ownMetal = true;
     saveStore('jg_stars', myStars); saveStore('jg_own_metal', '1');
-    playAlert('win');
+    playAlert('shop');
     syncShopUI();
     showBanner('메탈 장기알 교환 완료!');
   };
@@ -3267,7 +3271,7 @@
     if (myStars < 200) return;
     myStars -= 200; nickUnlocked = true;
     saveStore('jg_stars', myStars); saveStore('jg_nick_unlock', '1');
-    playAlert('win');
+    playAlert('shop');
     syncShopUI();
     showBanner('닉네임 변경 가능!');
   };
@@ -3280,7 +3284,7 @@
     saveStore('jg_rating', 1200); saveStore('jg_wins', 0); saveStore('jg_losses', 0);
     saveStore('jg_rank_idx', 0); saveStore('jg_promo_pts', 0); saveStore('jg_cur_wins', 0); saveStore('jg_cur_losses', 0);
     await rpc('janggi_reset_rating', { p_id: getPlayerId() });
-    playAlert('win');
+    playAlert('shop');
     syncShopUI();
     updateUI();
     showBanner('18급(1200.0p) 초기화 완료!');
@@ -3410,7 +3414,7 @@
         gameOver = true;
         clearInterval(roomPollId); roomPollId = null;
         if (timerId) { clearInterval(timerId); timerId = null; }
-        playAlert('win');
+        playAlert(r.winner === mySide ? 'win' : 'lose');
         showEnd(r.winner === CHO ? '초(楚) 승리!' : '한(漢) 승리!', r.end_reason || '대국이 종료되었습니다.');
         updateUI();
         return;
@@ -3442,7 +3446,8 @@
         const inCheck = isInCheck(board, turn);
         if (oppMoves.length === 0) {
           gameOver = true;
-          playAlert('win');
+          const winSide = turn === CHO ? HAN : CHO;
+          playAlert(winSide === mySide ? 'win' : 'lose');
           showEnd(turn === CHO ? '한(漢) 승리!' : '초(楚) 승리!', inCheck ? '외통수로 대국이 끝났습니다.' : '상대가 둘 수 있는 수가 없습니다.');
         } else if (inCheck) {
           showBanner('장군!');

@@ -90,10 +90,11 @@ public class MainActivity extends AppCompatActivity {
     private int sfxElephantId;  // 상(E) — 가장 묵직한 원목 "쿵!"
     private int sfxHorseId;     // 마(H) — 묵직한 나무 보드 타격
     private int sfxBombId;      // 장군 · 멍군 — 손이 판을 내리치는 강타
-    private int sfxVoiceCheckId;    // 성우 "여엉촤!! 자앙구운!!" (장군)
-    private int sfxVoiceMeongId;    // 성우 "여엉촤!! 머엉구운!!" (멍군)
-    private int sfxVoicePassId;     // 성우 "여엉촤!! 한수우쉼!!" (한 수 쉼)
-    private int sfxVoiceInvalidId;  // 성우 "이동이 불가능합니다."
+    /**
+     * 성우 음성 19종 — 종류 이름("check", "cnt7" …) → SoundPool 사운드 id.
+     * 표로 관리해서 음성이 늘어도 재생 코드를 고칠 필요가 없다.
+     */
+    private final Map<String, Integer> voiceMap = new HashMap<>();
     /** 로드가 끝난 사운드 id. 로드 전에 play() 를 불러도 조용히 넘어가도록 확인한다. */
     private final Set<Integer> loadedSfxIds = Collections.synchronizedSet(new HashSet<>());
 
@@ -296,7 +297,7 @@ public class MainActivity extends AppCompatActivity {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
             soundPool = new SoundPool.Builder()
-                    .setMaxStreams(8)
+                    .setMaxStreams(12)
                     .setAudioAttributes(attrs)
                     .build();
             soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
@@ -311,19 +312,42 @@ public class MainActivity extends AppCompatActivity {
             sfxElephantId = soundPool.load(this, R.raw.sfx_elephant, 1);
             sfxHorseId = soundPool.load(this, R.raw.sfx_horse, 1);
             sfxBombId = soundPool.load(this, R.raw.sfx_bomb, 1);
-            // 성우 음성 4종 (장군 · 멍군 · 한 수 쉼 · 이동 불가) — TTS 대신 실제 녹음 MP3
-            sfxVoiceCheckId = soundPool.load(this, R.raw.sfx_voice_check, 1);
-            sfxVoiceMeongId = soundPool.load(this, R.raw.sfx_voice_meong, 1);
-            sfxVoicePassId = soundPool.load(this, R.raw.sfx_voice_pass, 1);
-            sfxVoiceInvalidId = soundPool.load(this, R.raw.sfx_voice_invalid, 1);
+            // 성우 음성 19종 (장군 · 멍군 · 한 수 쉼 · 이동 불가 · 외통승 · 외통패
+            //                  + 시간안내 3종 + 초읽기 10~1초) — TTS 대신 실제 녹음 MP3
+            voiceMap.clear();
+            loadVoice("check", R.raw.sfx_voice_check);
+            loadVoice("meong", R.raw.sfx_voice_meong);
+            loadVoice("pass", R.raw.sfx_voice_pass);
+            loadVoice("invalid", R.raw.sfx_voice_invalid);
+            loadVoice("win", R.raw.sfx_voice_win);
+            loadVoice("lose", R.raw.sfx_voice_lose);
+            loadVoice("time2m", R.raw.sfx_time_2m);
+            loadVoice("time1m", R.raw.sfx_time_1m);
+            loadVoice("time30s", R.raw.sfx_time_30s);
+            for (int n = 1; n <= 10; n++) {
+                int resId = VOICE_COUNT_RES[n - 1];
+                loadVoice("cnt" + n, resId);
+            }
             Log.i(TAG, "착수음 SoundPool 준비: slide=" + sfxSlideId + " chariot=" + sfxChariotId
                     + " elephant=" + sfxElephantId + " horse=" + sfxHorseId + " bomb=" + sfxBombId);
-            Log.i(TAG, "성우 음성 SoundPool 준비: check=" + sfxVoiceCheckId + " meong=" + sfxVoiceMeongId
-                    + " pass=" + sfxVoicePassId + " invalid=" + sfxVoiceInvalidId);
+            Log.i(TAG, "성우 음성 SoundPool 준비 " + voiceMap.size() + "종: " + voiceMap);
         } catch (Throwable t) {
             Log.w(TAG, "착수음 SoundPool 초기화 실패: " + t.getMessage());
             soundPool = null;
         }
+    }
+
+    /** 초읽기 10~1초("하나"~"열") 음성 리소스. 인덱스 0 이 cnt1. */
+    private static final int[] VOICE_COUNT_RES = {
+            R.raw.sfx_cnt_1, R.raw.sfx_cnt_2, R.raw.sfx_cnt_3, R.raw.sfx_cnt_4, R.raw.sfx_cnt_5,
+            R.raw.sfx_cnt_6, R.raw.sfx_cnt_7, R.raw.sfx_cnt_8, R.raw.sfx_cnt_9, R.raw.sfx_cnt_10
+    };
+
+    /** 음성 이름 → 사운드 id 를 표에 올린다. 실제 디코딩은 SoundPool 이 비동기로 끝낸다. */
+    private void loadVoice(String key, int resId) {
+        if (soundPool == null) return;
+        int id = soundPool.load(this, resId, 1);
+        voiceMap.put(key, id);
     }
 
     /**
@@ -377,28 +401,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 성우 녹음 음성 재생. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가).
+     * 성우 녹음 음성 재생. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가)
+     * / win(외통승) / lose(외통패) / time2m·time1m·time30s(시간 안내) / cnt1~cnt10(초읽기).
      * 기기 TTS 대신 res/raw 의 실제 성우 MP3 를 그대로 재생한다.
      */
     void playVoiceSound(String kind) {
         String k = (kind == null) ? "" : kind.trim().toLowerCase(Locale.ROOT);
-        switch (k) {
-            case "check": // 장군 — "여엉촤!! 자앙구운!!"
-                playSfx(sfxVoiceCheckId, 3, 1.0f);
-                break;
-            case "meong": // 멍군 — "여엉촤!! 머엉구운!!"
-                playSfx(sfxVoiceMeongId, 3, 1.0f);
-                break;
-            case "pass": // 한 수 쉼 — "여엉촤!! 한수우쉼!!"
-                playSfx(sfxVoicePassId, 3, 1.0f);
-                break;
-            case "invalid": // 이동 불가 — "이동이 불가능합니다."
-                playSfx(sfxVoiceInvalidId, 3, 1.0f);
-                break;
-            default:
-                Log.w(TAG, "알 수 없는 음성 종류: \"" + k + "\"");
-                break;
+        Integer id = voiceMap.get(k);
+        if (id == null || id == 0) {
+            Log.w(TAG, "알 수 없는 음성 종류: \"" + k + "\"");
+            return;
         }
+        playSfx(id, 3, 1.0f);
     }
 
     /**
@@ -652,7 +666,10 @@ public class MainActivity extends AppCompatActivity {
             activity.playBombSound();
         }
 
-        /** 성우 녹음 음성. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가). */
+        /**
+         * 성우 녹음 음성. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가)
+         * / win(외통승) / lose(외통패) / time2m·time1m·time30s / cnt1~cnt10(초읽기).
+         */
         @JavascriptInterface
         public void playVoice(final String kind) {
             activity.playVoiceSound(kind);
@@ -988,6 +1005,7 @@ public class MainActivity extends AppCompatActivity {
             soundPool = null;
             loadedSfxIds.clear();
         }
+        voiceMap.clear();
         if (tts != null) {
             try {
                 tts.stop();
