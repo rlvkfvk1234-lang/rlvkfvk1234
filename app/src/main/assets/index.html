@@ -3050,10 +3050,32 @@
       else localStorage.removeItem('jg_my_clan');
     } catch (_) {}
   }
-  function renderClanModal() {
-    const mc = getMyClan();
+  async function renderClanModal() {
     const myBox = document.getElementById('myClanBox');
     const createBox = document.getElementById('clanCreateBox');
+    const listEl = document.getElementById('clanList');
+    const pid = getPlayerId();
+    const myRes = await rpc('janggi_clan_my', { p_player_id: pid });
+    if (myRes && myRes.ok) {
+      if (myRes.clan) {
+        const members = Array.isArray(myRes.members) ? myRes.members : [];
+        const me = members.find(m => m.player_id === pid);
+        const avg = members.length ? Math.round(members.reduce((s, m) => s + Number(m.rating || 1200), 0) / members.length) : Math.round(myRating);
+        setMyClan({
+          id: myRes.clan.id,
+          name: myRes.clan.name,
+          emblem: myRes.clan.badge || '🔧',
+          desc: myRes.clan.intro || '',
+          members: members.length || 1,
+          score: avg,
+          role: (me && me.role === 'leader') ? '클랜장' : '클랜원'
+        });
+      } else {
+        setMyClan(null);
+      }
+      syncShopUI();
+    }
+    const mc = getMyClan();
     if (mc) {
       myBox.style.display = 'block';
       createBox.style.display = 'none';
@@ -3062,28 +3084,40 @@
           <div>
             <div style="font-size:15px;font-weight:900;color:#2b1405;">${mc.emblem || '🛡️'} ${escClan(mc.name)} <span style="font-size:11px;color:#b45309;">(${escClan(mc.role || '클랜원')})</span></div>
             <div style="font-size:11.5px;color:#785636;margin-top:2px;">${escClan(mc.desc || '함께 성장하는 클랜')}</div>
-            <div style="font-size:11px;color:#5c3c1e;margin-top:4px;">클랜원 ${mc.members || 1}명 · 총점 ${(mc.score || Math.round(myRating)).toLocaleString()}p</div>
+            <div style="font-size:11px;color:#5c3c1e;margin-top:4px;">클랜원 ${mc.members || 1}명 · 평균 ${(mc.score || Math.round(myRating)).toLocaleString()}p</div>
           </div>
           <button class="ctrl-btn danger" id="clanLeaveBtn" type="button" style="padding:7px 12px;flex:0 0 auto;">탈퇴</button>
         </div>
       `;
-      document.getElementById('clanLeaveBtn').onclick = () => {
-        const list = getClansList().map(item => item.id === mc.id ? { ...item, members: Math.max(1, (item.members || 1) - 1) } : item);
-        saveClansList(list);
+      document.getElementById('clanLeaveBtn').onclick = async () => {
+        const res = await rpc('janggi_clan_leave', { p_player_id: pid });
+        if (!res) {
+          const list = getClansList().map(item => item.id === mc.id ? { ...item, members: Math.max(1, (item.members || 1) - 1) } : item);
+          saveClansList(list);
+        }
         setMyClan(null);
         syncShopUI();
-        renderClanModal();
+        await renderClanModal();
         showBanner('클랜에서 탈퇴했어요');
       };
     } else {
       myBox.style.display = 'none';
       createBox.style.display = 'block';
     }
+    const srvList = await rpc('janggi_clan_list', {});
+    let rawList = Array.isArray(srvList) ? srvList.map(c => ({
+      id: c.id,
+      name: c.name,
+      emblem: c.badge || '🔧',
+      desc: c.intro || '',
+      members: c.member_count || 1,
+      score: Math.round(Number(c.avg_rating || 1200))
+    })) : getClansList();
+    if (Array.isArray(srvList)) saveClansList(rawList);
     const q = (document.getElementById('clanSearchInput').value || '').trim().toLowerCase();
-    const list = getClansList().filter(c => !q || c.name.toLowerCase().includes(q) || (c.desc || '').toLowerCase().includes(q));
-    const listEl = document.getElementById('clanList');
+    const list = rawList.filter(c => !q || c.name.toLowerCase().includes(q) || (c.desc || '').toLowerCase().includes(q));
     if (!list.length) {
-      listEl.innerHTML = '<div style="text-align:center;color:#785636;font-size:12px;padding:16px;">검색 결과가 없어요</div>';
+      listEl.innerHTML = '<div style="text-align:center;color:#785636;font-size:12px;padding:16px;">등록된 클랜이 없어요. 첫 클랜을 만들어 보세요!</div>';
       return;
     }
     listEl.innerHTML = list.map(c => {
@@ -3091,7 +3125,7 @@
       return `
         <div class="rank-item">
           <div style="min-width:0;flex:1;">
-            <div style="font-weight:900;color:#2b1405;">${c.emblem || '🛡️'} ${escClan(c.name)} <span style="font-size:11px;color:#785636;font-weight:700;">(${c.members || 1}명)</span></div>
+            <div style="font-weight:900;color:#2b1405;">${c.emblem || '🛡️'} ${escClan(c.name)} <span style="font-size:11px;color:#785636;font-weight:700;">(${c.members || 1}명 · ${c.score || 1200}p)</span></div>
             <div style="font-size:11px;color:#785636;">${escClan(c.desc || '')}</div>
           </div>
           ${joined ? '<span style="font-size:11.5px;font-weight:800;color:#059669;">가입됨</span>' :
@@ -3100,18 +3134,22 @@
       `;
     }).join('');
     listEl.querySelectorAll('.clan-join-btn').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const cid = btn.dataset.id;
-        const all = getClansList();
-        const target = all.find(x => x.id === cid);
-        if (!target) return;
-        target.members = (target.members || 1) + 1;
-        target.score = (target.score || 0) + Math.round(myRating);
-        saveClansList(all);
-        setMyClan({ ...target, role: '클랜원' });
+        const nick = loadStore('jg_nick', '') || '한양초수';
+        const res = await rpc('janggi_clan_join', { p_player_id: pid, p_nick: nick, p_rating: Number(myRating || 1200), p_clan_id: cid });
+        if (res && res.ok === false) { showBanner(res.error || '가입에 실패했어요'); return; }
+        if (!res) {
+          const all = getClansList();
+          const target = all.find(x => x.id === cid);
+          if (!target) return;
+          target.members = (target.members || 1) + 1;
+          saveClansList(all);
+          setMyClan({ ...target, role: '클랜원' });
+        }
         syncShopUI();
-        renderClanModal();
-        showBanner(`🛡️ ${target.name} 클랜에 가입했어요!`);
+        await renderClanModal();
+        showBanner('🛡️ 클랜에 가입했어요!');
       };
     });
   }
@@ -3122,29 +3160,33 @@
       selClanEmblem = btn.dataset.em || '🛡️';
     };
   });
-  document.getElementById('clanCreateBtn').onclick = () => {
+  document.getElementById('clanCreateBtn').onclick = async () => {
     if (getMyClan()) { showBanner('이미 가입된 클랜이 있어요'); return; }
     const cname = (document.getElementById('clanNameInput').value || '').trim();
     const cdesc = (document.getElementById('clanDescInput').value || '').trim() || '함께 두는 장기 클랜!';
     if (!cname || cname.length < 2) { showBanner('클랜명은 2자 이상 입력해 주세요'); return; }
-    const all = getClansList();
-    if (all.some(c => c.name === cname)) { showBanner('이미 같은 이름의 클랜이 있어요'); return; }
-    const newClan = {
-      id: 'c_' + Date.now(),
-      name: cname,
-      emblem: selClanEmblem,
-      desc: cdesc,
-      members: 1,
-      score: Math.round(myRating),
-      leader: loadStore('jg_nick', '') || '한양초수'
-    };
-    all.unshift(newClan);
-    saveClansList(all);
-    setMyClan({ ...newClan, role: '클랜장' });
+    const nick = loadStore('jg_nick', '') || '한양초수';
+    const res = await rpc('janggi_clan_create', {
+      p_player_id: getPlayerId(),
+      p_nick: nick,
+      p_rating: Number(myRating || 1200),
+      p_name: cname,
+      p_badge: selClanEmblem,
+      p_intro: cdesc
+    });
+    if (res && res.ok === false) { showBanner(res.error || '창설에 실패했어요'); return; }
+    if (!res) {
+      const all = getClansList();
+      if (all.some(c => c.name === cname)) { showBanner('이미 같은 이름의 클랜이 있어요'); return; }
+      const newClan = { id: 'c_' + Date.now(), name: cname, emblem: selClanEmblem, desc: cdesc, members: 1, score: Math.round(myRating), leader: nick };
+      all.unshift(newClan);
+      saveClansList(all);
+      setMyClan({ ...newClan, role: '클랜장' });
+    }
     document.getElementById('clanNameInput').value = '';
     document.getElementById('clanDescInput').value = '';
     syncShopUI();
-    renderClanModal();
+    await renderClanModal();
     showBanner(`🎉 ${cname} 클랜이 창설되었어요!`);
   };
   document.getElementById('clanSearchInput').oninput = renderClanModal;
@@ -3583,11 +3625,52 @@
     { cho: '8단 부산해운대', han: '7단 대구달서', sub: '귀마 vs 귀마 · 랭킹전', moves: 28, choSetup: 'msms', hanSetup: 'msms' }
   ];
 
+  let liveSpectatePollId = null;
   function stopSpectate() {
     isSpectating = false;
     if (spectateTimer) { clearTimeout(spectateTimer); spectateTimer = null; }
+    if (liveSpectatePollId) { clearInterval(liveSpectatePollId); liveSpectatePollId = null; }
     if (timerId) { clearInterval(timerId); timerId = null; }
     aiBusy = false;
+  }
+
+  async function startLiveRoomSpectate(room) {
+    stopSpectate();
+    isSpectating = true;
+    opponentType = 'bot';
+    mySide = CHO;
+    myName = room.cho_name || '초(楚)';
+    oppName = room.han_name || '한(漢)';
+    board = createInitialBoard('msms', 'smsm');
+    turn = CHO; selected = null; legalMoves = []; hintMove = null; lastMove = null;
+    history = []; capturedByCho = []; capturedByHan = [];
+    gameOver = false; passCount = 0; moveCount = 0; stateCounts = {};
+    choTime = 180; hanTime = 180; choStage = 0; hanStage = 0; choByoyomi = 3; hanByoyomi = 3;
+    document.getElementById('lobbyView').classList.remove('open');
+    document.getElementById('endModal').classList.remove('open');
+    playSlidingDoor();
+    updateUI();
+    draw();
+    showBanner(`🔴 실시간 중계 입장: ${myName} vs ${oppName}`);
+    const syncRoom = async () => {
+      if (!isSpectating) return;
+      const r = await rpc('janggi_poll_room', { p_room_id: room.id, p_player_id: getPlayerId() });
+      if (!r || !isSpectating) return;
+      if (r.board_json && Array.isArray(r.board_json)) {
+        board = r.board_json;
+        turn = r.turn || CHO;
+        lastMove = r.last_move || lastMove;
+        updateUI();
+        draw();
+      }
+      if (r.status === 'finished') {
+        gameOver = true;
+        clearInterval(liveSpectatePollId); liveSpectatePollId = null;
+        showEnd(r.winner === CHO ? '초(楚) 승리!' : '한(漢) 승리!', r.end_reason || '실시간 대국이 종료되었습니다.');
+      }
+    };
+    await syncRoom();
+    liveSpectatePollId = setInterval(syncRoom, 1600);
   }
 
   function startSpectate(m) {
@@ -3601,9 +3684,7 @@
     turn = CHO; selected = null; legalMoves = []; hintMove = null; lastMove = null;
     history = []; capturedByCho = []; capturedByHan = [];
     gameOver = false; passCount = 0; moveCount = 0; stateCounts = {};
-    timeLeft = { [CHO]: 180, [HAN]: 180 };
-    byoCount = { [CHO]: 3, [HAN]: 3 };
-    byoSec = { [CHO]: 30, [HAN]: 30 };
+    choTime = 180; hanTime = 180; choStage = 0; hanStage = 0; choByoyomi = 3; hanByoyomi = 3;
     document.getElementById('lobbyView').classList.remove('open');
     document.getElementById('endModal').classList.remove('open');
     playSlidingDoor();
@@ -3637,10 +3718,27 @@
     spectateTimer = setTimeout(step, 1200);
   }
 
-  function renderWatchList() {
+  async function renderWatchList() {
     const box = document.getElementById('watchListCard');
     if (!box) return;
-    box.innerHTML = WATCH_MATCHES.slice(0, 10).map((m, idx) => `
+    const liveRooms = await rpc('janggi_live_rooms', {});
+    if (Array.isArray(liveRooms) && liveRooms.length > 0) {
+      box.innerHTML = liveRooms.map((r, idx) => `
+        <div class="lob-row live-watch-item" data-idx="${idx}" style="cursor:pointer;">
+          <div>
+            <div class="lob-row-title"><span style="color:var(--cho);">楚</span> ${escClan(r.cho_name || '초')} vs <span style="color:var(--han);">漢</span> ${escClan(r.han_name || '한')}</div>
+            <div class="lob-row-sub">${r.mode === 'rank' ? '랭킹전' : '일반 대전'} · 실시간 진행 중</div>
+          </div>
+          <div class="lob-row-right"><span class="lob-play-dot" style="background:#b91c1c;">🔴 LIVE</span></div>
+        </div>
+      `).join('');
+      box.querySelectorAll('.live-watch-item').forEach(el => {
+        el.onclick = () => startLiveRoomSpectate(liveRooms[Number(el.dataset.idx)]);
+      });
+      return;
+    }
+    const headerNote = '<div style="font-size:11px;color:#785636;padding:6px 10px 2px;font-weight:700;">현재 실시간 유저 대국 대기 중 · 시범 관전</div>';
+    box.innerHTML = headerNote + WATCH_MATCHES.slice(0, 5).map((m, idx) => `
       <div class="lob-row watch-item" data-idx="${idx}" style="cursor:pointer;">
         <div>
           <div class="lob-row-title"><span style="color:var(--cho);">楚</span> ${m.cho} vs <span style="color:var(--han);">漢</span> ${m.han}</div>
@@ -3667,6 +3765,7 @@
     document.getElementById('endModal').classList.remove('open');
     document.getElementById('lobbyView').classList.add('open');
     syncShopUI();
+    renderWatchList();
     triggerInterstitialAd();
   };
   document.getElementById('rematchBtn').onclick = () => {
