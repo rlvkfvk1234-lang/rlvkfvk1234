@@ -1575,14 +1575,14 @@
   }
   function rankIndexToGrade(idx) {
     const i = Math.max(0, Math.min(26, Number(idx) || 0));
-    if (i === 26) return 'TWO재용';
-    if (i === 25) return '최태ONE';
-    if (i >= 23) return '현장소장';
-    if (i >= 21) return '현장부소장';
+    if (i === 26) return '👑 TWO재용';
+    if (i === 25) return '💎 최태ONE';
+    if (i >= 23) return '👷🏆 현장소장';
+    if (i >= 21) return '👷🎖️ 현장부소장';
     const grades = [
-      '유도원', '화기감시자', '석고조공', '전기조공', '배관조공',
-      '석고기공', '전기기공', '배관기공', '안전팀장', '석고팀장',
-      '전기팀장', '배관팀장'
+      '👷🚦 유도원', '👷🔥 화기감시자', '👷🧱 석고조공', '👷⚡ 전기조공', '👷🔧 배관조공',
+      '👷🛠️ 석고기공', '👷💡 전기기공', '👷🗜️ 배관기공', '👷🦺 안전팀장', '👷🪧 석고팀장',
+      '👷🔌 전기팀장', '👷⚙️ 배관팀장'
     ];
     return grades[Math.min(grades.length - 1, Math.floor((i * grades.length) / 21))];
   }
