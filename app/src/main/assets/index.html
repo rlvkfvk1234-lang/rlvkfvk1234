@@ -2542,12 +2542,33 @@
       hintMove = null;
       draw();
     } else {
+      if (selected) {
+        playInvalidMove();
+        showBanner('🚫 이동 불가!', 900);
+      }
       selected = null;
       legalMoves = [];
       draw();
     }
   });
 
+  function playInvalidMove() {
+    const ctx = getCtx();
+    if (ctx) {
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(118, t);
+      o.frequency.exponentialRampToValueAtTime(64, t + 0.16);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(340, t);
+      g.gain.setValueAtTime(0.45, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(lp); lp.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.19);
+    }
+    speakKo('이동 불가!', 0.25, 1.55);
+  }
   function playYoungCha() {
     const ctx = getCtx();
     if (ctx) {
