@@ -375,16 +375,65 @@
   }
   .lob-me-name { font-size: 13px; font-weight: 800; color: #1f1f1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lob-me-rec { font-size: 11px; color: #777; }
-  .lob-tabs { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .lob-tabs { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
   .lob-tab {
-    background: none; border: none; padding: 2px 4px; cursor: pointer;
+    background: none; border: none; padding: 2px 2px; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 10.5px; font-weight: 800; color: #666;
+    font-size: 10px; font-weight: 800; color: #666; white-space: nowrap;
   }
   .lob-tab.active { color: #ea6b15; }
+  .splash {
+    position: fixed; inset: 0; z-index: 9999;
+    background: radial-gradient(circle at 50% 42%, #3a200d 0%, #1a0d05 58%, #090402 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    color: #fde68a; text-align: center;
+    transition: opacity 0.45s ease;
+  }
+  .splash.hide { opacity: 0; pointer-events: none; }
+  .splash-emblem {
+    width: 72px; height: 72px; border-radius: 20px;
+    background: linear-gradient(145deg, #fde68a, #b45309);
+    border: 2.5px solid #fef3c7;
+    box-shadow: 0 10px 30px rgba(245, 158, 11, 0.35);
+    display: grid; place-items: center;
+    font-family: "Hahmlet", serif; font-size: 38px; font-weight: 900; color: #2b1405;
+    animation: splashPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .splash-sub {
+    font-family: "Pretendard", "Noto Sans KR", sans-serif;
+    font-size: 12px; font-weight: 800; letter-spacing: 5px; color: #e2b878;
+    margin-top: 6px;
+  }
+  .splash-title {
+    font-family: "Pretendard", "Noto Sans KR", sans-serif;
+    font-size: 36px; font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(180deg, #fffbeb 0%, #fbbf24 55%, #b45309 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 8px rgba(0,0,0,0.75));
+  }
+  .splash-game {
+    font-size: 12px; font-weight: 700; color: rgba(254, 243, 199, 0.65); letter-spacing: 1.5px; margin-top: 6px;
+  }
+  @keyframes splashPop {
+    0% { opacity: 0; transform: scale(0.82) translateY(10px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .clan-emblem-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .clan-emblem-btn {
+    border: 1.5px solid #d6b68c; background: #fffaf0; border-radius: 8px;
+    padding: 5px 10px; font-size: 17px; cursor: pointer;
+  }
+  .clan-emblem-btn.sel { border-color: #92400e; background: #fde68a; box-shadow: 0 0 0 1.5px #92400e; }
 </style>
 </head>
 <body>
+<!-- 인트로 스플래시 (GAME STUDIO NGDJG) -->
+<div class="splash" id="splashScreen">
+  <div class="splash-emblem">將</div>
+  <div class="splash-sub">GAME STUDIO</div>
+  <div class="splash-title">NGDJG</div>
+  <div class="splash-game">장기 노(로)가다</div>
+</div>
 <div class="app">
   <div class="topbar">
     <div class="brand">
@@ -502,6 +551,7 @@
       <button class="lob-tab active" type="button"><span>⚔️</span><span>대국</span></button>
       <button class="lob-tab" id="lobbyTabEvent" type="button"><span>🎉</span><span>이벤트</span></button>
       <button class="lob-tab" id="lobbyTabShop" type="button"><span>🌙</span><span>상점</span></button>
+      <button class="lob-tab" id="lobbyTabClan" type="button"><span>🛡️</span><span>클랜</span></button>
       <button class="lob-tab" id="lobbyTabRank" type="button"><span>🏆</span><span>랭킹</span></button>
       <button class="lob-tab" id="lobbyTabGibo" type="button"><span>📜</span><span>기보</span></button>
     </div>
@@ -705,6 +755,33 @@
       </div>
     </div>
     <button class="start-btn" id="eventCloseBtn" type="button">확인</button>
+  </div>
+</div>
+
+<!-- 클랜 모달 -->
+<div class="overlay" id="clanModal">
+  <div class="modal">
+    <h2>🛡️ 클랜</h2>
+    <div class="modal-sub" id="clanSub">마음 맞는 사람들과 클랜을 만들거나 가입해 보세요</div>
+    <div id="myClanBox" style="display:none;background:#fffaf0;border:1.5px solid #c99653;border-radius:12px;padding:12px;margin-bottom:10px;"></div>
+    <div id="clanCreateBox" style="background:#f9eedb;border:1px solid #d6b68c;border-radius:12px;padding:10px;margin-bottom:10px;">
+      <div style="font-size:12.5px;font-weight:900;color:#5c2808;margin-bottom:6px;">✨ 새 클랜 만들기 (무료)</div>
+      <div class="clan-emblem-row" id="clanEmblemRow">
+        <button class="clan-emblem-btn sel" data-em="🛡️" type="button">🛡️</button>
+        <button class="clan-emblem-btn" data-em="⚔️" type="button">⚔️</button>
+        <button class="clan-emblem-btn" data-em="🏯" type="button">🏯</button>
+        <button class="clan-emblem-btn" data-em="🐉" type="button">🐉</button>
+        <button class="clan-emblem-btn" data-em="🐯" type="button">🐯</button>
+        <button class="clan-emblem-btn" data-em="👑" type="button">👑</button>
+      </div>
+      <input class="nick-input" id="clanNameInput" maxlength="10" placeholder="클랜명 (최대 10자)" style="width:100%;margin-bottom:6px;">
+      <input class="nick-input" id="clanDescInput" maxlength="24" placeholder="한줄 소개 (예: 현장 끝나고 한 판!)" style="width:100%;margin-bottom:8px;">
+      <button class="start-btn" id="clanCreateBtn" type="button" style="padding:9px;">클랜 창설하기</button>
+    </div>
+    <div style="font-size:12.5px;font-weight:900;color:#5c2808;margin-bottom:4px;">📋 클랜 목록 &amp; 가입</div>
+    <input class="nick-input" id="clanSearchInput" placeholder="클랜명 검색..." style="width:100%;margin-bottom:6px;">
+    <div class="rank-list" id="clanList" style="max-height:190px;"></div>
+    <button class="start-btn" id="clanCloseBtn" type="button" style="margin-top:10px;">닫기</button>
   </div>
 </div>
 
@@ -2727,7 +2804,12 @@
     if (rbEl) rbEl.textContent = `${myRating.toFixed(1)}p · ${myWins}승 ${myLosses}패 (${totPct}%) · 승강 ${myPromoPts >= 0 ? '+' : ''}${myPromoPts}`;
     const mnEl = document.getElementById('lobbyMeName');
     const curN = loadStore('jg_nick', '') || (document.getElementById('nickInput') ? document.getElementById('nickInput').value : '') || '한양초수';
-    if (mnEl) mnEl.textContent = `${rankIndexToLabel(myRankIdx)} ${curN}`;
+    let clanTag = '';
+    try {
+      const mc = JSON.parse(localStorage.getItem('jg_my_clan') || 'null');
+      if (mc && mc.name) clanTag = `[${mc.emblem || '🛡️'}${mc.name}] `;
+    } catch (_) {}
+    if (mnEl) mnEl.textContent = `${clanTag}${rankIndexToLabel(myRankIdx)} ${curN}`;
     const prBtn = document.getElementById('playRankBtn');
     if (prBtn) {
       if (myRankIdx < 23) {
@@ -2897,6 +2979,147 @@
   document.getElementById('giboPrevBtn').onclick = () => { if (giboIdx > 0) { giboIdx--; drawGiboBoard(); } };
   document.getElementById('giboNextBtn').onclick = () => { if (activeGibo && giboIdx < activeGibo.snaps.length - 1) { giboIdx++; drawGiboBoard(); } };
   document.getElementById('giboLastBtn').onclick = () => { if (activeGibo) { giboIdx = activeGibo.snaps.length - 1; drawGiboBoard(); } };
+
+  // --- 클랜 시스템 ---
+  const escClan = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const DEFAULT_CLANS = [
+    { id: 'c1', name: '노가다연합', emblem: '🛡️', desc: '퇴근 후 시원하게 장기 한 판!', members: 28, score: 34200, leader: '마포노가다' },
+    { id: 'c2', name: '강남현장', emblem: '🏯', desc: '고수 환영 · 랭킹전 주력 클랜', members: 19, score: 27800, leader: '강남현장소장' },
+    { id: 'c3', name: '서초초수', emblem: '⚔️', desc: '초보·중수 같이 승강급 올려요', members: 15, score: 19400, leader: '서초장기왕' },
+    { id: 'c4', name: '해운대파', emblem: '🐉', desc: '부산·경남 장기 동호회', members: 12, score: 16100, leader: '부산해운대' }
+  ];
+  let selClanEmblem = '🛡️';
+  function getClansList() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('jg_clans_list') || 'null');
+      if (Array.isArray(raw) && raw.length) return raw;
+    } catch (_) {}
+    return DEFAULT_CLANS.map(c => ({ ...c }));
+  }
+  function saveClansList(list) {
+    try { localStorage.setItem('jg_clans_list', JSON.stringify(list)); } catch (_) {}
+  }
+  function getMyClan() {
+    try { return JSON.parse(localStorage.getItem('jg_my_clan') || 'null'); } catch (_) { return null; }
+  }
+  function setMyClan(c) {
+    try {
+      if (c) localStorage.setItem('jg_my_clan', JSON.stringify(c));
+      else localStorage.removeItem('jg_my_clan');
+    } catch (_) {}
+  }
+  function renderClanModal() {
+    const mc = getMyClan();
+    const myBox = document.getElementById('myClanBox');
+    const createBox = document.getElementById('clanCreateBox');
+    if (mc) {
+      myBox.style.display = 'block';
+      createBox.style.display = 'none';
+      myBox.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#2b1405;">${mc.emblem || '🛡️'} ${escClan(mc.name)} <span style="font-size:11px;color:#b45309;">(${escClan(mc.role || '클랜원')})</span></div>
+            <div style="font-size:11.5px;color:#785636;margin-top:2px;">${escClan(mc.desc || '함께 성장하는 클랜')}</div>
+            <div style="font-size:11px;color:#5c3c1e;margin-top:4px;">클랜원 ${mc.members || 1}명 · 총점 ${(mc.score || Math.round(myRating)).toLocaleString()}p</div>
+          </div>
+          <button class="ctrl-btn danger" id="clanLeaveBtn" type="button" style="padding:7px 12px;flex:0 0 auto;">탈퇴</button>
+        </div>
+      `;
+      document.getElementById('clanLeaveBtn').onclick = () => {
+        const list = getClansList().map(item => item.id === mc.id ? { ...item, members: Math.max(1, (item.members || 1) - 1) } : item);
+        saveClansList(list);
+        setMyClan(null);
+        syncShopUI();
+        renderClanModal();
+        showBanner('클랜에서 탈퇴했어요');
+      };
+    } else {
+      myBox.style.display = 'none';
+      createBox.style.display = 'block';
+    }
+    const q = (document.getElementById('clanSearchInput').value || '').trim().toLowerCase();
+    const list = getClansList().filter(c => !q || c.name.toLowerCase().includes(q) || (c.desc || '').toLowerCase().includes(q));
+    const listEl = document.getElementById('clanList');
+    if (!list.length) {
+      listEl.innerHTML = '<div style="text-align:center;color:#785636;font-size:12px;padding:16px;">검색 결과가 없어요</div>';
+      return;
+    }
+    listEl.innerHTML = list.map(c => {
+      const joined = mc && mc.id === c.id;
+      return `
+        <div class="rank-item">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:900;color:#2b1405;">${c.emblem || '🛡️'} ${escClan(c.name)} <span style="font-size:11px;color:#785636;font-weight:700;">(${c.members || 1}명)</span></div>
+            <div style="font-size:11px;color:#785636;">${escClan(c.desc || '')}</div>
+          </div>
+          ${joined ? '<span style="font-size:11.5px;font-weight:800;color:#059669;">가입됨</span>' :
+            (!mc ? `<button class="ctrl-btn primary clan-join-btn" data-id="${c.id}" type="button" style="padding:5px 10px;flex:0 0 auto;">가입</button>` : '')}
+        </div>
+      `;
+    }).join('');
+    listEl.querySelectorAll('.clan-join-btn').forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.id;
+        const all = getClansList();
+        const target = all.find(x => x.id === cid);
+        if (!target) return;
+        target.members = (target.members || 1) + 1;
+        target.score = (target.score || 0) + Math.round(myRating);
+        saveClansList(all);
+        setMyClan({ ...target, role: '클랜원' });
+        syncShopUI();
+        renderClanModal();
+        showBanner(`🛡️ ${target.name} 클랜에 가입했어요!`);
+      };
+    });
+  }
+  document.querySelectorAll('#clanEmblemRow .clan-emblem-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#clanEmblemRow .clan-emblem-btn').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      selClanEmblem = btn.dataset.em || '🛡️';
+    };
+  });
+  document.getElementById('clanCreateBtn').onclick = () => {
+    if (getMyClan()) { showBanner('이미 가입된 클랜이 있어요'); return; }
+    const cname = (document.getElementById('clanNameInput').value || '').trim();
+    const cdesc = (document.getElementById('clanDescInput').value || '').trim() || '함께 두는 장기 클랜!';
+    if (!cname || cname.length < 2) { showBanner('클랜명은 2자 이상 입력해 주세요'); return; }
+    const all = getClansList();
+    if (all.some(c => c.name === cname)) { showBanner('이미 같은 이름의 클랜이 있어요'); return; }
+    const newClan = {
+      id: 'c_' + Date.now(),
+      name: cname,
+      emblem: selClanEmblem,
+      desc: cdesc,
+      members: 1,
+      score: Math.round(myRating),
+      leader: loadStore('jg_nick', '') || '한양초수'
+    };
+    all.unshift(newClan);
+    saveClansList(all);
+    setMyClan({ ...newClan, role: '클랜장' });
+    document.getElementById('clanNameInput').value = '';
+    document.getElementById('clanDescInput').value = '';
+    syncShopUI();
+    renderClanModal();
+    showBanner(`🎉 ${cname} 클랜이 창설되었어요!`);
+  };
+  document.getElementById('clanSearchInput').oninput = renderClanModal;
+  document.getElementById('lobbyTabClan').onclick = () => { renderClanModal(); document.getElementById('clanModal').classList.add('open'); };
+  document.getElementById('clanCloseBtn').onclick = () => document.getElementById('clanModal').classList.remove('open');
+
+  // --- 스플래시 인트로 (GAME STUDIO NGDJG) ---
+  const splashEl = document.getElementById('splashScreen');
+  if (splashEl) {
+    const hideSplash = () => {
+      if (splashEl.classList.contains('hide')) return;
+      splashEl.classList.add('hide');
+      setTimeout(() => { splashEl.style.display = 'none'; }, 480);
+    };
+    splashEl.onclick = hideSplash;
+    setTimeout(hideSplash, 2100);
+  }
   document.getElementById('shopCloseBtn').onclick = () => document.getElementById('shopModal').classList.remove('open');
   document.getElementById('checkinBtn').onclick = () => {
     const today = kstTodayStr();

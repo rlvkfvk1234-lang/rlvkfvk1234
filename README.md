@@ -3,7 +3,7 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `10` / versionName `1.0.9`
+- 버전: versionCode `11` / versionName `1.0.10`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
@@ -22,6 +22,8 @@
 - 전자음 제거(1.0.8): 장군(`playAlert('check')`)·멍군(`playAlert('meong')`)·한 수 쉼(`playYoungCha()`)·이동 불가(`playInvalidMove()`)에서 음성 앞에 나던 오실레이터 효과음을 모두 빼고 음성만 남겼다. 장군·멍군 손 타격의 폭탄음(`playBombImpact()`)은 `triggerPieceAnim` 경로에서 그대로 유지.
 - 로비·인게임 제목(1.0.8): `.lob-brand` / `.brand` 를 Pretendard·Noto Sans KR 900 굵기로. 로비는 `#2b1405` 20px, 인게임은 흰색 + 진한 그림자 16.5px.
 - 로비 포진 버튼(1.0.8): 팔각 장기알(`.mini-oct`) 33px(`max-width: 22%`), 테두리·한자를 더 진하고 굵게.
+- 인트로 스플래시(1.0.10): `#splashScreen` — `GAME STUDIO NGDJG` 엠블럼(將)·타이틀을 2.1초 보여주고 0.45초 페이드로 로비 전환. 터치하면 바로 건너뛴다.
+- 클랜 시스템(1.0.10): `#clanModal` + 로비 하단 `🛡️ 클랜` 탭. 클랜 창설(엠블럼 6종·클랜명 2~10자·한줄 소개 24자 이내), 클랜명·소개 검색, 가입·탈퇴, 내 정보란 닉네임 앞 `[엠블럼클랜명]` 배지. 클랜 목록은 `localStorage` `jg_clans_list`(기본 4개 클랜), 내 소속은 `jg_my_clan` 에 저장한다.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사
 
 ## 빌드
