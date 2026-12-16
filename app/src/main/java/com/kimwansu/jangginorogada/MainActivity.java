@@ -770,6 +770,15 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
+
+        /**
+         * 전면 광고가 미리 받아져 있는지. JS 는 이 값이 false 일 때 광고 시청을 시작하지 않고
+         * "잠시 후 다시" 안내만 보여 준다 (광고 없이 보상이 나가는 일을 막는다).
+         */
+        @JavascriptInterface
+        public boolean isLoaded() {
+            return activity.interstitialAd != null;
+        }
     }
 
     // ------------------------------------------------------------------

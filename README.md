@@ -3,7 +3,7 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `18` / versionName `1.0.17`
+- 버전: versionCode `19` / versionName `1.0.18`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
@@ -40,6 +40,14 @@
 - **클랜 서버 실연동(1.0.17)**: 클랜을 `localStorage` 에서 **Supabase 실서버**로 옮겼다. `janggi_clan_my`(내 소속·클랜원 목록·평균 점수), `janggi_clan_list`(전체 클랜), `janggi_clan_create`, `janggi_clan_join`, `janggi_clan_leave` RPC 를 쓰고, 클랜원 목록은 `localStorage` `jg_my_clan`, 목록 캐시는 `jg_clans_list` 에 남겨 오프라인에서도 마지막 상태를 보여 준다. 클랜원 수 대신 **클랜원 평균 점수**를 표시한다.
 - **실시간 관심대국 중계(1.0.17)**: 로비 `관심대국` 목록이 `janggi_live_rooms` 로 **실제 진행 중인 유저 대국**을 받아 🔴 LIVE 로 보여 주고, 누르면 `startLiveRoomSpectate()` 가 `janggi_poll_room` 을 1.6초 간격으로 폴링해 판·차례·마지막 수를 실시간으로 따라간다. 대국이 끝나면 승자·종료 사유를 띄운다. 진행 중인 방이 없으면 기존 로컬 시범 관전(`WATCH_MATCHES`)으로 대체한다.
 - **관전 타이머 버그 수정(1.0.17)**: `startSpectate()` 가 없던 변수(`choTime`/`hanTime`)를 건드려 관전 진입 시 타이머가 깨지던 것을 `choTime = 180; hanTime = 180;` 로 고쳤다.
+- **1.0.18 — 관전 치명 버그 수정**: `startSpectate()`·`startLiveRoomSpectate()` 가 **존재하지 않는 함수**(`createInitialBoard` / `bestAIMove` / `executeMove`)를 불러 `ReferenceError` 로 죽던 것을 실제 함수 `initBoard(opts)` / `pickBestMove(board, side, depth)` / `applyMove(mv, isAI)` 로 바꿨다. 실패해도 `isSpectating` 이 켜진 채 남지 않도록 `try/catch` + `spectateFailed()` 로 복구하고, `initBoard()` 는 일반 대국 진입 시 `stopSpectate()` 로 관전 흔적을 반드시 지운다. `playRankBtn`·`rematchBtn` 에도 `stopSpectate()` 를 넣어, 관전 칸을 눌렀다가 "다시 한 판"·"랭킹전 신청"에서 판이 안 움직이던 증상(장기알이 안 잡히고 시계만 흐르던 치명 버그)을 없앴다.
+- **1.0.18 — 관전 폴링**: `janggi_poll_room` 은 방 참가자에게만 응답해 관전자에게는 늘 null 이었다. 읽기 전용 `janggi_room_state` RPC 가 있으면 그것으로, 없으면 기존 `poll_room` 으로 폴백한다(서버 SQL 은 `janggi-db/fix-1.0.18.sql`).
+- **1.0.18 — 착수음 음량 정규화**: 착수음 5종(`sfx_slide`·`sfx_chariot`·`sfx_elephant`·`sfx_horse`·`sfx_bomb`)이 성우 음성보다 4~9dB 작았다(mean -19.4~-22.0dB vs 음성 -12~-17dB). 컴프레서(threshold -22dB / ratio 4) + 리미터(-1dBFS)로 **mean -14.6~-14.8dB, peak -1.2~-2.8dB** 로 올렸다. 길이(0.186~0.500초)는 원본과 동일하고, 성우 음성 19종과 가야금 입장음은 건드리지 않았다.
+- **1.0.18 — 스킨·포진·소리 저장**: `pieceStyle`·`choSetup`·`soundOn` 을 바꿀 때 `jg_piece_style`·`jg_cho_setup`·`jg_sound_on` 에 저장하고 앱 시작 시 복원한다(달 500개로 산 나무알·메탈알이 재실행하면 풀리던 문제). 보유하지 않은 스킨이 저장돼 있으면 일반알로 되돌린다.
+- **1.0.18 — 매칭 취소 환불**: `cancelMatchBtn` 이 `janggi_cancel_waiting` 으로 서버 대기방을 정리하고, 매칭 시작 때 차감한 대국권을 돌려준다(서버에 최대 25초 남아 다른 사람과 엉뚱하게 매칭되던 문제).
+- **1.0.18 — 광고 보상 타이밍**: 800ms 타이머로 광고와 무관하게 대국권을 주던 것을, 네이티브 `onAdShown` → `onAdClosed` 콜백 기반으로 바꿨다. `AndroidAds.isLoaded()` 로 광고 준비 여부를 먼저 확인하고, 광고가 실제로 뜨지 않았으면 지급하지 않고 안내만 한다(웹 미니앱은 기존 데모 동작 유지).
+- **1.0.18 — 이탈 3.5초 유예**: `visibilitychange` 에서 화면을 벗어난 시각을 기록해 **3.5초 이상** 벗어났을 때만 이탈로 센다(알림만 잠깐 봐도 5회 실격패로 가던 문제).
+- **1.0.18 — 안전·경미**: 재연결에서 `board_json` 과 `board` 둘 다 지원(서버 RPC 는 `board_json`), 저장돼 있던 남은 시간도 복원. 닉네임·채팅 발신자·기보 대국자를 `escHtml()` 로 이스케이프(XSS). 기보 저장이 `QuotaExceededError` 면 오래된 기보부터 지우고 재시도. 연속 착수 시 앞 수 착수음이 애니메이션에 덮여 사라지던 것을 앞 수 소리를 먼저 울리도록 보완.
 - 등급 확장(1.0.11): `rankIndexToGrade` 마지막에 `최태ONE`(8단, idx 25) → `TWO재용`(9단, idx 26) 추가(현장부소장 4~5단 → 현장소장 6~7단 → 최태ONE → TWO재용). `rankIndexToLabel`/승급 상한도 26으로 맞췄다.
 - 등급 아이콘(1.0.12): 모든 등급 문자열 앞에 `👷` 화이바 얼굴 + 직종/계급별 고유 아이콘을 달았다 — `👷🚦 유도원`, `👷🔥 화기감시자`, `👷🧱 석고조공`, `👷⚡ 전기조공`, `👷🔧 배관조공`, `👷🛠️ 석고기공`, `👷💡 전기기공`, `👷🗜️ 배관기공`, `👷🦺 안전팀장`, `👷🪧 석고팀장`, `👷🔌 전기팀장`, `👷⚙️ 배관팀장`, `👷🎖️ 현장부소장`, `👷🏆 현장소장`, `💎 최태ONE`, `👑 TWO재용`.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사

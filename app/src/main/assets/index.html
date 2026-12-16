@@ -827,7 +827,7 @@
 (() => {
   // --- 오디오 (나무 장기판 착수 타격음 + 장군/승리) ---
   let audioCtx = null;
-  let soundOn = true;
+  let soundOn = (() => { try { const v = localStorage.getItem('jg_sound_on'); return v === null ? true : v === '1'; } catch (_) { return true; } })();
   function getCtx() {
     if (!soundOn) return null;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1208,8 +1208,9 @@
   let anim = null;            // { piece, fx, fy, tx, ty, start, dur, fromTop }
   let impact = null;          // { gx, gy, start, dur, heavy }
   let aiDepth = 3;            // 고수 AI 기본
-  let pieceStyle = 'normal';  // 'normal' | 'wood' | 'metal'
-  let choSetup = 'msms';
+  // 저장된 스킨·포진 복원 (앱을 다시 켜도 달 500개로 산 스킨이 풀리지 않도록)
+  let pieceStyle = (() => { try { const v = localStorage.getItem('jg_piece_style'); return (v === 'wood' || v === 'metal' || v === 'normal') ? v : 'normal'; } catch (_) { return 'normal'; } })();  // 'normal' | 'wood' | 'metal'
+  let choSetup = (() => { try { const v = localStorage.getItem('jg_cho_setup'); return (typeof v === 'string' && /^[ms]{4}$/.test(v)) ? v : 'msms'; } catch (_) { return 'msms'; } })();
   let hanSetup = 'msms';
   const BOT_PROFILES = [
     { name: '청풍거사 · 4단', setup: 'msms' },
@@ -1251,7 +1252,15 @@
     return ['E', 'H', 'H', 'E'];
   }
 
-  function initBoard() {
+  function initBoard(opts) {
+    const o = opts || {};
+    if (o.spectate) {
+      isSpectating = true;
+    } else {
+      // 일반 대국 진입 — 관전 중이었더라도 플래그·타이머를 반드시 지우고 들어간다.
+      // (관전이 실패해 isSpectating 이 true 로 남으면 장기알이 잡히지 않는다)
+      stopSpectate();
+    }
     board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     const h = setupRowTypes(hanSetup);
     const c = setupRowTypes(choSetup);
@@ -1293,9 +1302,10 @@
     choStage = 0; hanStage = 0;
     choTime = TIME_STAGES[0]; hanTime = TIME_STAGES[0];
     choByoyomi = 3; hanByoyomi = 3;
-    startClock();
+    if (o.clock !== false) startClock();
     updateUI();
     draw();
+    return board;
   }
 
   function formatClock(sec, stage, byoLeft) {
@@ -1409,6 +1419,13 @@
 
   function cloneBoard(b) {
     return b.map(r => r.map(p => (p ? { ...p } : null)));
+  }
+
+  // 상대가 넣은 닉네임·채팅·기보 텍스트를 HTML에 넣기 전에 무해화한다(XSS 방지).
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   // --- 이동 규칙 (의사 합법 수) ---
@@ -1671,9 +1688,16 @@
   }
   function triggerPieceAnim(piece, mv, heavySound, dramatic = false) {
     const fromTop = piece.side !== mySide;
+    // 앞 수 애니메이션이 아직 끝나지 않았으면 그 수의 착수음을 먼저 울리고 넘거간다.
+    // (anim 은 전역 하나라 연속 착수 시 앞 수 착수음이 덮여 사라지던 문제)
+    if (anim && anim.piece) {
+      playClack(!!anim.heavySound, anim.piece.type || 'R');
+      if (anim.dramatic) playBombImpact();
+    }
     anim = {
       piece: { ...piece }, fx: mv.fx, fy: mv.fy, tx: mv.tx, ty: mv.ty,
-      start: performance.now(), dur: dramatic ? 250 : 190, fromTop, dramatic
+      start: performance.now(), dur: dramatic ? 250 : 190, fromTop, dramatic,
+      heavySound: !!(heavySound || dramatic)
     };
     function step() {
       if (!anim && !impact) return;
@@ -1798,7 +1822,7 @@
       showBanner('빅장');
     }
 
-    if (!gameOver && opponentType === 'bot' && turn !== mySide) {
+    if (!gameOver && opponentType === 'bot' && turn !== mySide && !isSpectating) {
       triggerAI();
     }
   }
@@ -1833,7 +1857,8 @@
       localStorage.setItem('jg_active_game', JSON.stringify({
         opponentType, matchType, roomId, mySide, oppName, oppRating,
         choSetup, hanSetup, board, turn, moveCount,
-        capturedByCho, capturedByHan, timeLeft, leaveCount,
+        capturedByCho, capturedByHan, leaveCount,
+        choTime, hanTime, choStage, hanStage, choByoyomi, hanByoyomi,
         savedAt: Date.now()
       }));
     } catch (_) {}
@@ -1910,7 +1935,17 @@
       if (!Array.isArray(list)) list = [];
       list.unshift(rec);
       if (list.length > 15) list = list.slice(0, 15);
-      localStorage.setItem('jg_gibo_list', JSON.stringify(list));
+      // 기보 200수 한 판이 약 190KB — 15판이면 WebView localStorage 한도(5MB)에 근접한다.
+      // 저장이 용량 초과로 실패하면 오래된 기보부터 버리고 다시 시도한다.
+      for (let attempt = 0; list.length > 0; attempt++) {
+        try {
+          localStorage.setItem('jg_gibo_list', JSON.stringify(list));
+          break;
+        } catch (err) {
+          if (list.length <= 1) { try { localStorage.removeItem('jg_gibo_list'); } catch (_) {} break; }
+          list = list.slice(0, Math.max(1, list.length - (attempt === 0 ? 1 : 3)));
+        }
+      }
     } catch (_) {}
     if (!isSpectating && !gameOver) saveActiveGame();
   }
@@ -2730,7 +2765,7 @@
       const rk = rankIndexToLabel(idx);
       const gr = rankIndexToGrade(idx);
       return `<div class="rank-row">
-        <span>${i + 1}위 · <b>${rk}</b> <span style="font-size:11px;color:#8a4b08;">(${gr})</span> ${r.nickname}</span>
+        <span>${i + 1}위 · <b>${rk}</b> <span style="font-size:11px;color:#8a4b08;">(${gr})</span> ${escHtml(r.nickname)}</span>
         <span>${Number(r.rating || 1200).toFixed(1)}p (${r.wins}승 ${r.losses}패)</span>
       </div>`;
     }).join('');
@@ -2746,7 +2781,7 @@
       return;
     }
     el.innerHTML = chatMessages.map(m =>
-      `<div class="chat-msg ${m.isMe ? 'me' : 'opp'}"><b>${m.sender}</b>: ${m.text.replace(/</g, '&lt;')}</div>`
+      `<div class="chat-msg ${m.isMe ? 'me' : 'opp'}"><b>${escHtml(m.sender)}</b>: ${escHtml(m.text)}</div>`
     ).join('');
     el.scrollTop = el.scrollHeight;
   }
@@ -2792,7 +2827,9 @@
   document.getElementById('soundBtn').onclick = () => {
     soundOn = !soundOn;
     document.getElementById('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+    saveStore('jg_sound_on', soundOn ? '1' : '0');
   };
+  document.getElementById('soundBtn').textContent = soundOn ? '🔊' : '🔇';
 
   // --- 별(🌙) · 출석체크 · 상점 ---
   function kstTodayStr() {
@@ -2996,10 +3033,10 @@
       listEl.innerHTML = list.map((g, idx) => `
         <div class="rank-row" data-gidx="${idx}" style="cursor:pointer;">
           <div>
-            <div style="font-size:13px;font-weight:800;">${g.cho} vs ${g.han}</div>
-            <div style="font-size:11px;color:#785636;">${g.date} · ${g.mode} · ${g.moves}수</div>
+            <div style="font-size:13px;font-weight:800;">${escHtml(g.cho)} vs ${escHtml(g.han)}</div>
+            <div style="font-size:11px;color:#785636;">${escHtml(g.date)} · ${escHtml(g.mode)} · ${g.moves}수</div>
           </div>
-          <span style="color:#b45309;font-size:12px;font-weight:800;">${g.result} ▶</span>
+          <span style="color:#b45309;font-size:12px;font-weight:800;">${escHtml(g.result)} ▶</span>
         </div>
       `).join('');
       listEl.querySelectorAll('[data-gidx]').forEach(el => {
@@ -3246,33 +3283,77 @@
       }
     };
   });
+  // 광고 보고 1판 더 — 광고가 실제로 떠서 닫힌 뒤(onAdShown → onAdClosed)에만 준다.
+  // 예전에는 800ms 타이머로 광고 결과와 무관하게 지급됐다.
+  let pendingAdGrant = null;    // 지급 대기 중인 보상
+  let pendingAdShown = false;   // 네이티브가 실제로 광고를 띄웠는지
+  let adWatchdog = null;
+
+  function clearAdWatchdog() {
+    if (adWatchdog) { clearTimeout(adWatchdog); adWatchdog = null; }
+  }
+
+  function finishAdGrant(watched) {
+    const pending = pendingAdGrant;
+    pendingAdGrant = null;
+    pendingAdShown = false;
+    clearAdWatchdog();
+    syncShopUI();   // '광고 중...' 버튼 되돌리기
+    if (!pending) return;
+    if (!watched) {
+      showBanner('광고를 끝까지 보지 못해 대국권을 드리지 않았어요. 잠시 후 다시 시도해 주세요.', 2600);
+      return;
+    }
+    const tk = kstTodayStr();
+    const nextUsed = (loadStore('jg_ad_tkt_date', '') === tk ? (Number(loadStore('jg_ad_tkt_cnt', '0')) || 0) : 0) + 1;
+    saveStore('jg_ad_tkt_date', tk);
+    saveStore('jg_ad_tkt_cnt', String(nextUsed));
+    myTickets += 1;
+    saveStore('jg_tickets', myTickets);
+    playAlert('shop');
+    syncShopUI();
+    showBanner(`📺 광고 보상! 대국권 +1판 (${nextUsed}/5)`);
+  }
+
+  // MainActivity 가 전면 광고의 표시/닫힘을 이 두 함수로 알려 준다.
+  window.onAdShown = () => { if (pendingAdGrant) pendingAdShown = true; };
+  window.onAdClosed = () => { if (pendingAdGrant) finishAdGrant(pendingAdShown); };
+
   function runAdForTicket(triggerBtn) {
     const tk = kstTodayStr();
     const used = loadStore('jg_ad_tkt_date', '') === tk ? (Number(loadStore('jg_ad_tkt_cnt', '0')) || 0) : 0;
-    if (used >= 5 || (triggerBtn && triggerBtn.disabled)) return;
+    if (used >= 5 || (triggerBtn && triggerBtn.disabled) || pendingAdGrant) return;
     const adBtn = document.getElementById('adTicketBtn');
     const lobAdBtn = document.getElementById('lobbyAdTicketBtn');
     if (adBtn) { adBtn.disabled = true; adBtn.textContent = '광고 중...'; }
     if (lobAdBtn) { lobAdBtn.disabled = true; lobAdBtn.textContent = '광고 중...'; }
-    const grant = () => {
-      const nextUsed = (loadStore('jg_ad_tkt_date', '') === tk ? (Number(loadStore('jg_ad_tkt_cnt', '0')) || 0) : 0) + 1;
-      saveStore('jg_ad_tkt_date', tk);
-      saveStore('jg_ad_tkt_cnt', String(nextUsed));
-      myTickets += 1;
-      saveStore('jg_tickets', myTickets);
-      playAlert('shop');
-      syncShopUI();
-      showBanner(`📺 광고 보상! 대국권 +1판 (${nextUsed}/5)`);
-    };
+    pendingAdGrant = { tk, at: Date.now() };
+    pendingAdShown = false;
     const bridge = window.AndroidAds;
-    if (bridge && (typeof bridge.showRewarded === 'function' || typeof bridge.showInterstitial === 'function')) {
+    const hasBridge = !!(bridge && (typeof bridge.showRewarded === 'function' || typeof bridge.showInterstitial === 'function'));
+    if (hasBridge) {
+      // 광고가 아직 받아지지 않았으면 시작하지 않는다(광고 없이 보상이 나가지 않도록).
+      if (typeof bridge.isLoaded === 'function') {
+        let ready = true;
+        try { ready = !!bridge.isLoaded(); } catch (_) { ready = true; }
+        if (!ready) {
+          pendingAdGrant = null;
+          syncShopUI();
+          showBanner('광고를 아직 불러오지 못했어요. 잠시 후 다시 눌러 주세요.', 2400);
+          return;
+        }
+      }
       try {
         if (typeof bridge.showRewarded === 'function') bridge.showRewarded();
         else bridge.showInterstitial();
-      } catch (e) {}
-      setTimeout(grant, 800);
+      } catch (e) { finishAdGrant(false); return; }
+      // 콜백이 끝내 오지 않아도 버튼이 '광고 중...'에 갇히지 않게 하는 안전장치
+      clearAdWatchdog();
+      adWatchdog = setTimeout(() => { if (pendingAdGrant) finishAdGrant(false); }, 90000);
     } else {
-      setTimeout(grant, 1500);
+      // 브리지 없는 웹 미니앱 — 기존 데모 동작 유지
+      clearAdWatchdog();
+      adWatchdog = setTimeout(() => { if (pendingAdGrant) { pendingAdShown = true; finishAdGrant(true); } }, 1500);
     }
   }
   const adTicketBtn = document.getElementById('adTicketBtn');
@@ -3437,10 +3518,20 @@
       return;
     }
     pieceStyle = v;
+    saveStore('jg_piece_style', pieceStyle);
     draw();
   });
-  bindSeg('choSetupGroup', v => { choSetup = v; });
+  bindSeg('choSetupGroup', v => { choSetup = v; saveStore('jg_cho_setup', choSetup); });
   syncShopUI();
+  // 저장된 스킨 복원 — 보유하지 않은 스킨(데이터 초기화 등)이면 일반알로 되돌린다.
+  if ((pieceStyle === 'wood' && !ownWood) || (pieceStyle === 'metal' && !ownMetal)) {
+    pieceStyle = 'normal';
+    saveStore('jg_piece_style', pieceStyle);
+  }
+  const pieceStyleGroupEl = document.getElementById('pieceStyleGroup');
+  if (pieceStyleGroupEl) {
+    pieceStyleGroupEl.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('sel', b.dataset.val === pieceStyle));
+  }
 
   function stopMatchingTimers() {
     if (matchPollId) { clearInterval(matchPollId); matchPollId = null; }
@@ -3501,8 +3592,13 @@
     }, 1000);
   }
 
+  let matchWaitRoomId = null;   // 서버에 남아 있는 매칭 대기방 (취소 시 정리)
+  let matchTicketSpent = false;  // 이번 매칭에서 대국권을 차감했는지
+
   function beginBotMatch() {
     stopMatchingTimers();
+    matchWaitRoomId = null;
+    matchTicketSpent = false;
     if (roomPollId) { clearInterval(roomPollId); roomPollId = null; }
     document.getElementById('matchModal').classList.remove('open');
     const bot = BOT_PROFILES[Math.floor(Math.random() * BOT_PROFILES.length)];
@@ -3530,6 +3626,7 @@
     }
     myTickets--;
     saveStore('jg_tickets', myTickets);
+    matchTicketSpent = true;
     myName = (nickInput.value || '').trim() || '한양초수';
     saveStore('jg_nick', myName);
     if (nickUnlocked) {
@@ -3557,6 +3654,8 @@
 
     if (room && room.status === 'playing') {
       document.getElementById('matchModal').classList.remove('open');
+      matchWaitRoomId = null;
+      matchTicketSpent = false;
       opponentType = 'human';
       roomId = room.id;
       mySide = (room.cho_id === getPlayerId()) ? CHO : HAN;
@@ -3572,6 +3671,7 @@
     }
 
     const waitRoomId = room && room.id ? room.id : null;
+    matchWaitRoomId = waitRoomId;
     stopMatchingTimers();
     matchPollId = setInterval(async () => {
       leftSec--;
@@ -3581,6 +3681,8 @@
         if (polled && polled.status === 'playing') {
           stopMatchingTimers();
           document.getElementById('matchModal').classList.remove('open');
+          matchWaitRoomId = null;
+          matchTicketSpent = false;
           opponentType = 'human';
           roomId = polled.id;
           mySide = CHO;
@@ -3602,16 +3704,29 @@
     }, 1000);
   }
 
-  document.getElementById('cancelMatchBtn').onclick = () => {
+  document.getElementById('cancelMatchBtn').onclick = async () => {
     stopMatchingTimers();
     document.getElementById('matchModal').classList.remove('open');
     document.getElementById('lobbyView').classList.add('open');
+    // 서버 대기방을 지워 다른 사람이 빈 방에 매칭되는 일을 막고, 이미 차감한 대국권을 돌려준다.
+    const wid = matchWaitRoomId;
+    matchWaitRoomId = null;
+    if (wid) {
+      try { await rpc('janggi_cancel_waiting', { p_room_id: wid, p_player_id: getPlayerId() }); } catch (_) {}
+    }
+    if (matchTicketSpent) {
+      matchTicketSpent = false;
+      myTickets += 1;
+      saveStore('jg_tickets', myTickets);
+      syncShopUI();
+      showBanner('매칭을 취소했어요 · 대국권 1판을 돌려드렸습니다', 2200);
+    }
   };
   const setupBtnEl = document.getElementById('setupBtn');
   if (setupBtnEl) setupBtnEl.onclick = () => document.getElementById('lobbyView').classList.add('open');
   const newBtnEl = document.getElementById('newBtn');
   if (newBtnEl) newBtnEl.onclick = () => document.getElementById('lobbyView').classList.add('open');
-  document.getElementById('playRankBtn').onclick = () => { matchType = 'rank'; beginMatchmaking(); };
+  document.getElementById('playRankBtn').onclick = () => { stopSpectate(); matchType = 'rank'; beginMatchmaking(); };
   const WATCH_MATCHES = [
     { cho: '4단 청풍거사', han: '3단 한양선비', sub: '귀마 vs 원앙마 · 랭킹전', moves: 18, choSetup: 'msms', hanSetup: 'smsm' },
     { cho: '5단 서초장기왕', han: '2단 여의도초수', sub: '양귀마 vs 양귀마 · 장군 공방', moves: 26, choSetup: 'mssm', hanSetup: 'smms' },
@@ -3626,6 +3741,7 @@
   ];
 
   let liveSpectatePollId = null;
+  let spectateReadRpcOk = null;   // 읽기 전용 janggi_room_state 사용 가능 여부
   function stopSpectate() {
     isSpectating = false;
     if (spectateTimer) { clearTimeout(spectateTimer); spectateTimer = null; }
@@ -3634,88 +3750,119 @@
     aiBusy = false;
   }
 
-  async function startLiveRoomSpectate(room) {
+  // 관전자는 방의 참가자가 아니어서 janggi_poll_room 이 null 을 돌려준다.
+  // 읽기 전용 janggi_room_state RPC 가 있으면 그것으로, 아직 없으면 poll_room 으로 조회한다.
+  async function fetchSpectateRoom(rid) {
+    if (spectateReadRpcOk !== false) {
+      const st = await rpc('janggi_room_state', { p_room_id: rid });
+      if (st) { spectateReadRpcOk = true; return st; }
+      spectateReadRpcOk = false;
+    }
+    return await rpc('janggi_poll_room', { p_room_id: rid, p_player_id: getPlayerId() });
+  }
+
+  // 관전을 열지 못했을 때: 관전 상태에 갇히지 않도록 되돌리고 로비로 보낸다.
+  function spectateFailed(msg) {
     stopSpectate();
-    isSpectating = true;
-    opponentType = 'bot';
-    mySide = CHO;
-    myName = room.cho_name || '초(楚)';
-    oppName = room.han_name || '한(漢)';
-    board = createInitialBoard('msms', 'smsm');
-    turn = CHO; selected = null; legalMoves = []; hintMove = null; lastMove = null;
-    history = []; capturedByCho = []; capturedByHan = [];
-    gameOver = false; passCount = 0; moveCount = 0; stateCounts = {};
-    choTime = 180; hanTime = 180; choStage = 0; hanStage = 0; choByoyomi = 3; hanByoyomi = 3;
-    document.getElementById('lobbyView').classList.remove('open');
-    document.getElementById('endModal').classList.remove('open');
-    playSlidingDoor();
     updateUI();
     draw();
-    showBanner(`🔴 실시간 중계 입장: ${myName} vs ${oppName}`);
-    const syncRoom = async () => {
+    const lobby = document.getElementById('lobbyView');
+    if (lobby) lobby.classList.add('open');
+    showBanner(msg || '관전 화면을 열지 못했어요. 잠시 후 다시 시도해 주세요.', 2400);
+  }
+
+  async function startLiveRoomSpectate(room) {
+    try {
+      stopSpectate();
+      opponentType = 'bot';
+      mySide = CHO;
+      myName = room.cho_name || '초(楚)';
+      oppName = room.han_name || '한(漢)';
+      choSetup = room.cho_setup || 'msms';
+      hanSetup = room.han_setup || 'smsm';
+      initBoard({ spectate: true, clock: false });   // 판 생성 + 상태 초기화 (시계는 돌리지 않음)
+      document.getElementById('lobbyView').classList.remove('open');
+      document.getElementById('endModal').classList.remove('open');
+      playSlidingDoor();
+      updateUI();
+      draw();
+      showBanner(`🔴 실시간 중계 입장: ${myName} vs ${oppName}`);
+      const syncRoom = async () => {
+        if (!isSpectating) return;
+        const r = await fetchSpectateRoom(room.id);
+        if (!r || !isSpectating) return;
+        if (Array.isArray(r.board_json)) {
+          board = r.board_json;
+          turn = r.turn || CHO;
+          lastMove = r.last_move || lastMove;
+          moveCount = Number(r.move_count) || moveCount;
+          updateUI();
+          draw();
+        }
+        if (r.status === 'finished') {
+          gameOver = true;
+          if (liveSpectatePollId) { clearInterval(liveSpectatePollId); liveSpectatePollId = null; }
+          showEnd(r.winner === CHO ? '초(楚) 승리!' : '한(漢) 승리!', r.end_reason || '실시간 대국이 종료되었습니다.');
+        }
+      };
+      await syncRoom();
       if (!isSpectating) return;
-      const r = await rpc('janggi_poll_room', { p_room_id: room.id, p_player_id: getPlayerId() });
-      if (!r || !isSpectating) return;
-      if (r.board_json && Array.isArray(r.board_json)) {
-        board = r.board_json;
-        turn = r.turn || CHO;
-        lastMove = r.last_move || lastMove;
-        updateUI();
-        draw();
-      }
-      if (r.status === 'finished') {
-        gameOver = true;
-        clearInterval(liveSpectatePollId); liveSpectatePollId = null;
-        showEnd(r.winner === CHO ? '초(楚) 승리!' : '한(漢) 승리!', r.end_reason || '실시간 대국이 종료되었습니다.');
-      }
-    };
-    await syncRoom();
-    liveSpectatePollId = setInterval(syncRoom, 1600);
+      liveSpectatePollId = setInterval(syncRoom, 1600);
+    } catch (e) {
+      spectateFailed('관전 화면을 열지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
   }
 
   function startSpectate(m) {
-    stopSpectate();
-    isSpectating = true;
-    opponentType = 'bot';
-    mySide = CHO;
-    myName = m.cho;
-    oppName = m.han;
-    board = createInitialBoard(m.choSetup || 'msms', m.hanSetup || 'smsm');
-    turn = CHO; selected = null; legalMoves = []; hintMove = null; lastMove = null;
-    history = []; capturedByCho = []; capturedByHan = [];
-    gameOver = false; passCount = 0; moveCount = 0; stateCounts = {};
-    choTime = 180; hanTime = 180; choStage = 0; hanStage = 0; choByoyomi = 3; hanByoyomi = 3;
-    document.getElementById('lobbyView').classList.remove('open');
-    document.getElementById('endModal').classList.remove('open');
-    playSlidingDoor();
-    // 초기 수순 일부 전개
-    for (let i = 0; i < Math.min(8, Math.floor((m.moves || 12) / 2)); i++) {
-      const mv = bestAIMove(board, turn, 1);
-      if (!mv) break;
-      const captured = board[mv.ty][mv.tx];
-      board[mv.ty][mv.tx] = board[mv.fy][mv.fx];
-      board[mv.fy][mv.fx] = null;
-      if (captured && captured.type !== 'K') {
-        if (turn === CHO) capturedByCho.push(captured.type);
-        else capturedByHan.push(captured.type);
+    try {
+      stopSpectate();
+      opponentType = 'bot';
+      mySide = CHO;
+      myName = m.cho || '초(楚)';
+      oppName = m.han || '한(漢)';
+      choSetup = m.choSetup || 'msms';
+      hanSetup = m.hanSetup || 'smsm';
+      initBoard({ spectate: true, clock: false });   // 판 생성 + 상태 초기화 (시계는 돌리지 않음)
+      document.getElementById('lobbyView').classList.remove('open');
+      document.getElementById('endModal').classList.remove('open');
+      playSlidingDoor();
+      // 초기 수순 일부 전개 (소리·애니메이션 없이 판만 만든다)
+      const pre = Math.min(8, Math.floor((m.moves || 12) / 2));
+      for (let i = 0; i < pre; i++) {
+        const mv = pickBestMove(cloneBoard(board), turn, 1);
+        if (!mv) break;
+        const captured = board[mv.ty][mv.tx];
+        board[mv.ty][mv.tx] = board[mv.fy][mv.fx];
+        board[mv.fy][mv.fx] = null;
+        if (captured && captured.type !== 'K') {
+          if (turn === CHO) capturedByCho.push(captured.type);
+          else capturedByHan.push(captured.type);
+        }
+        lastMove = { fx: mv.fx, fy: mv.fy, tx: mv.tx, ty: mv.ty };
+        moveCount++;
+        turn = turn === CHO ? HAN : CHO;
       }
-      lastMove = { fx: mv.fx, fy: mv.fy, tx: mv.tx, ty: mv.ty };
-      moveCount++;
-      turn = turn === CHO ? HAN : CHO;
+      updateUI();
+      draw();
+      showBanner(`👁️ 관전 입장: ${myName} vs ${oppName}`);
+      const step = () => {
+        if (!isSpectating || gameOver) return;
+        try {
+          const mv = pickBestMove(cloneBoard(board), turn, 2);
+          if (!mv) { gameOver = true; updateUI(); return; }
+          applyMove({ fx: mv.fx, fy: mv.fy, tx: mv.tx, ty: mv.ty }, true);
+        } catch (e) {
+          spectateFailed('관전을 이어가지 못했어요. 로비로 돌아갑니다.');
+          return;
+        }
+        if (isSpectating && !gameOver) {
+          spectateTimer = setTimeout(step, 1600);
+        }
+      };
+      spectateTimer = setTimeout(step, 1200);
+    } catch (e) {
+      spectateFailed('관전 화면을 열지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
-    updateUI();
-    draw();
-    showBanner(`👁️ 관전 입장: ${m.cho} vs ${m.han}`);
-    const step = () => {
-      if (!isSpectating || gameOver) return;
-      const mv = bestAIMove(board, turn, 2);
-      if (!mv) { gameOver = true; updateUI(); return; }
-      executeMove(mv.fx, mv.fy, mv.tx, mv.ty);
-      if (isSpectating && !gameOver) {
-        spectateTimer = setTimeout(step, 1600);
-      }
-    };
-    spectateTimer = setTimeout(step, 1200);
   }
 
   async function renderWatchList() {
@@ -3769,19 +3916,26 @@
     triggerInterstitialAd();
   };
   document.getElementById('rematchBtn').onclick = () => {
+    stopSpectate();
     triggerInterstitialAd();
     beginMatchmaking();
   };
 
+  let hiddenAt = 0;   // 대국 중 화면을 벗어난 시각 (3.5초 유예 판정용)
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => {
       const inLobby = document.getElementById('lobbyView').classList.contains('open');
-      if (gameOver || isSpectating || inLobby) { wasHiddenInGame = false; return; }
+      if (gameOver || isSpectating || inLobby) { wasHiddenInGame = false; hiddenAt = 0; return; }
       if (document.hidden) {
         wasHiddenInGame = true;
+        hiddenAt = Date.now();
         saveActiveGame();
       } else if (wasHiddenInGame) {
         wasHiddenInGame = false;
+        const away = hiddenAt ? (Date.now() - hiddenAt) : 0;
+        hiddenAt = 0;
+        // 잠깐 알림만 본 경우는 이탈로 세지 않는다. 실제로 3.5초 이상 벗어났을 때만 카운트.
+        if (away < 3500) return;
         leaveCount++;
         if (leaveCount >= 5) {
           gameOver = true;
@@ -3815,7 +3969,8 @@
     oppRating = saved.oppRating || 1200;
     choSetup = saved.choSetup || 'msms';
     hanSetup = saved.hanSetup || 'msms';
-    leaveCount = (Number(saved.leaveCount) || 0) + 1;
+    const savedLeave = (Number(saved.leaveCount) || 0) + 1;
+    leaveCount = savedLeave;
     if (leaveCount >= 5) {
       clearActiveGame();
       document.getElementById('lobbyView').classList.remove('open');
@@ -3826,24 +3981,42 @@
       showEnd(winSide === CHO ? '초(楚) 승리!' : '한(漢) 승리!', '35초 이전이라도 누적 5회 이탈로 실격패 처리되었습니다.');
       return;
     }
+    let serverBoard = null;
     if (opponentType === 'human' && roomId) {
       const r = await rpc('janggi_poll_room', { p_room_id: roomId, p_player_id: getPlayerId() });
       if (!r || r.status !== 'playing') {
         clearActiveGame();
         return;
       }
-      board = Array.isArray(r.board) ? r.board : (saved.board || createInitialBoard(choSetup, hanSetup));
+      // RPC 는 board_json 으로 주고, 예전 저장본은 board 였다 — 둘 다 받아 준다.
+      if (Array.isArray(r.board_json)) serverBoard = r.board_json;
+      else if (Array.isArray(r.board)) serverBoard = r.board;
       turn = r.turn || saved.turn || CHO;
       moveCount = Number(r.move_count) || saved.moveCount || 0;
+      initBoard();   // 새 판 + 시계 재시작 (isSpectating 등 상태 초기화)
+      leaveCount = savedLeave;
+      board = serverBoard || (Array.isArray(saved.board) ? saved.board : board);
+      turn = r.turn || saved.turn || CHO;
+      moveCount = Number(r.move_count) || saved.moveCount || 0;
+      stateCounts = {}; stateCounts[boardKey(board, turn)] = 1;
       startRoomPolling();
     } else {
-      board = Array.isArray(saved.board) ? saved.board : createInitialBoard(choSetup, hanSetup);
+      initBoard();
+      leaveCount = savedLeave;
+      board = Array.isArray(saved.board) ? saved.board : board;
       turn = saved.turn || CHO;
       moveCount = Number(saved.moveCount) || 0;
+      stateCounts = {}; stateCounts[boardKey(board, turn)] = 1;
     }
     capturedByCho = Array.isArray(saved.capturedByCho) ? saved.capturedByCho : [];
     capturedByHan = Array.isArray(saved.capturedByHan) ? saved.capturedByHan : [];
-    if (saved.timeLeft) timeLeft = saved.timeLeft;
+    // 저장해 둔 남은 시간이 있으면 그것도 되살린다.
+    if (Number(saved.choTime) > 0) choTime = Number(saved.choTime);
+    if (Number(saved.hanTime) > 0) hanTime = Number(saved.hanTime);
+    if (Number.isFinite(Number(saved.choStage))) choStage = Math.min(3, Math.max(0, Number(saved.choStage)));
+    if (Number.isFinite(Number(saved.hanStage))) hanStage = Math.min(3, Math.max(0, Number(saved.hanStage)));
+    if (Number(saved.choByoyomi) > 0) choByoyomi = Math.min(3, Number(saved.choByoyomi));
+    if (Number(saved.hanByoyomi) > 0) hanByoyomi = Math.min(3, Number(saved.hanByoyomi));
     gameOver = false; aiBusy = false;
     document.getElementById('lobbyView').classList.remove('open');
     document.getElementById('endModal').classList.remove('open');
