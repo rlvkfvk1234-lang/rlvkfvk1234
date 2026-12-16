@@ -162,7 +162,8 @@
       <button class="btn-play" id="menuRankBtn" style="flex:0 0 92px; background:#f1f5f9; color:#0f172a; box-shadow:none; border:1px solid #cbd5e1; font-size:14px;">🏆 랭킹</button>
       <button class="btn-play" id="startBtn" style="flex:1;">게임 시작</button>
     </div>
-    <div style="margin-top:12px; font-size:10px; color:#94a3b8;">© 2026 돌성구 (Kim Wan-su) All Rights Reserved.</div>
+    <div style="margin-top:12px; font-size:10px; color:#64748b; line-height:1.45; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 8px;">⚠️ 계정 삭제·탈퇴 또는 게임(앱) 삭제 시 보유 포인트·기록 등 모든 데이터는 초기화됩니다.</div>
+    <div style="margin-top:8px; font-size:10px; color:#94a3b8;">© 2026 돌성구 (Kim Wan-su) All Rights Reserved.</div>
   </div>
 </div>
 
@@ -233,7 +234,7 @@
 <div class="overlay" id="nickModal" style="z-index:40;">
   <div class="modal" style="max-width:340px;">
     <h2 id="nickTitle">👤 닉네임 정하기</h2>
-    <p id="nickDesc">랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있고, 한 번 정하면 바꿀 수 없어요.</p>
+    <p id="nickDesc">랭킹에 표시될 이름이에요. 2~12자까지 쓸 수 있고, 한 번 정하면 바꿀 수 없어요.<br><span style="color:#dc2626; font-weight:700;">계정 삭제·탈퇴 또는 게임 삭제 시 데이터는 초기화됩니다.</span></p>
     <input id="nickInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="예: 돌성구1234" style="width:100%; box-sizing:border-box; padding:12px 14px; border:2px solid #7dd3fc; border-radius:12px; font-size:16px; font-weight:800; text-align:center; color:#0f172a; margin-bottom:8px;" />
     <div id="nickErr" style="min-height:16px; font-size:11px; font-weight:800; color:#dc2626; margin-bottom:8px;"></div>
     <button class="btn-play" id="nickSaveBtn" type="button">이 이름으로 시작</button>
@@ -1287,11 +1288,15 @@
         window.onAdClosed = null;
         resumeAfterAd();
       };
-      // 광고가 실제로 떴다면 안전 타임아웃은 끈다 (영상형 광고가 길어도 게임이 먼저 재개되지 않도록).
-      window.onAdShown = () => { if (safety) { clearTimeout(safety); safety = null; } };
+      // 광고가 실제로 떴다면(onAdShown 수신) 안전 타임아웃을 걸지 않는다 → 광고 위에서 게임이 재개되지 않는다.
+      let adShown = false;
+      window.onAdShown = () => {
+        adShown = true;
+        if (safety) { clearTimeout(safety); safety = null; }
+      };
       window.onAdClosed = finish;
-      // 광고가 뜨지 못했을 때 게임이 멈춰 있지 않도록 8초 뒤 자동 재개
-      safety = setTimeout(finish, 8000);
+      // 브리지 자체가 무응답(onAdShown·onAdClosed 둘 다 없음)일 때만 게임이 멈춰 있지 않도록 8초 뒤 재개
+      safety = setTimeout(() => { if (!adShown) finish(); }, 8000);
       try { bridge.showInterstitial(); } catch (e) { finish(); }
       return;
     }
@@ -1337,9 +1342,14 @@
         window.onAdClosed = null;
         resumeAfterRevive();
       };
-      window.onAdShown = () => { if (safety) { clearTimeout(safety); safety = null; } };
+      // onAdShown 을 받은 뒤에는 안전 타임아웃을 쓰지 않는다 (광고 위로 게임이 올라오지 않게).
+      let adShown = false;
+      window.onAdShown = () => {
+        adShown = true;
+        if (safety) { clearTimeout(safety); safety = null; }
+      };
       window.onAdClosed = finish;
-      safety = setTimeout(finish, 8000);
+      safety = setTimeout(() => { if (!adShown) finish(); }, 8000);
       try {
         if (typeof bridge.showRewarded === 'function') bridge.showRewarded();
         else bridge.showInterstitial();
@@ -1378,6 +1388,7 @@
   renderTop5();
 
   function vib(ms) {
+    if (muted) return;   // 무음 상태에서는 진동도 울리지 않는다
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
   }
 
@@ -1387,6 +1398,15 @@
   document.getElementById('muteBtn').onclick = () => {
     muted = !muted;
     document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+    if (muted) {
+      // 무음: BGM 을 끄고 오디오 세션을 잠시 내려놓는다 (배터리·오디오 포커스 정리)
+      stopBgm();
+      try { if (navigator.vibrate) navigator.vibrate(0); } catch (_) {}
+      try { if (audioCtx && audioCtx.state === 'running') audioCtx.suspend(); } catch (_) {}
+    } else {
+      try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (_) {}
+      if (running) startBgm();   // 해제하면 BGM 이 다시 흐른다
+    }
   };
   function ensureAudio() {
     if (muted) return null;
@@ -1663,16 +1683,21 @@
         playNoise(0.22, 650, 0.8, 0.55, 0);
         playPop(95, 0.22, 'sawtooth', 0.35, 0, 30);
         // Chain-destroy nearby bricks
+        // 연쇄로 앞쪽 벽돌이 먼저 지워지면 뒤 인덱스가 당겨지므로,
+        // 인덱스가 아니라 벽돌 객체로 찾아 지운다 (엉뚱한 벽돌 삭제·폭탄 잔존 방지).
         const bx = b.x + b.w/2, by = b.y + b.h/2;
-        for (let k = st.bricks.length - 1; k >= 0; k--) {
+        const chainHits = [];
+        for (let k = 0; k < st.bricks.length; k++) {
           const nb = st.bricks[k];
           if (nb === b || nb.hp <= 0) continue;
-          if (Math.hypot((nb.x + nb.w/2) - bx, (nb.y + nb.h/2) - by) < 95) {
-            nb.hp = 0;
-            st.score += 120;
-            spawnParticles(nb.x + nb.w/2, nb.y + nb.h/2, nb.color, 10);
-            st.bricks.splice(k, 1);
-          }
+          if (Math.hypot((nb.x + nb.w/2) - bx, (nb.y + nb.h/2) - by) < 95) chainHits.push(nb);
+        }
+        for (const nb of chainHits) {
+          nb.hp = 0;
+          st.score += 120;
+          spawnParticles(nb.x + nb.w/2, nb.y + nb.h/2, nb.color, 10);
+          const ci = st.bricks.indexOf(nb);
+          if (ci >= 0) st.bricks.splice(ci, 1);
         }
       }
       if (st.combo >= 3) st.popups.push({ x: b.x + b.w/2, y: b.y, txt: `+${pts} (${st.combo}콤보)`, col: '#facc15', t: 0.7 });
@@ -1712,8 +1737,16 @@
       return;
     }
 
-    // Sub-step balls for crisp collision
-    const steps = 3;
+    // Sub-step balls for crisp collision.
+    // 공 속도에 비례해 서브스텝을 늘린다: 한 스텝 이동량이 벽돌 높이(21px)·패들 두께(14px)의
+    // 절반을 넘지 않게 해서 고스테이지·저프레임에서도 공이 벽돌/패들을 뚫고 지나가지 않게 한다.
+    const MAX_STEP_MOVE = 8; // px
+    let needSteps = 3;
+    for (const sb of st.balls) {
+      const sv = Math.hypot(sb.vx, sb.vy);
+      if (sv * dt > MAX_STEP_MOVE) needSteps = Math.max(needSteps, Math.ceil((sv * dt) / MAX_STEP_MOVE));
+    }
+    const steps = Math.min(24, needSteps);
     const sdt = dt / steps;
     for (let s = 0; s < steps; s++) {
       for (let i = st.balls.length - 1; i >= 0; i--) {
@@ -1768,11 +1801,16 @@
         // Brick collision
         for (let j = st.bricks.length - 1; j >= 0; j--) {
           const b = st.bricks[j];
+          if (!b) continue;   // 연쇄 폭발로 배열이 줄어 인덱스가 비었을 수 있다
           const cx = Math.max(b.x, Math.min(ball.x, b.x + b.w));
           const cy = Math.max(b.y, Math.min(ball.y, b.y + b.h));
           if (Math.hypot(ball.x - cx, ball.y - cy) <= ball.r) {
             hitBrick(b, ball);
-            if (b.hp <= 0) st.bricks.splice(j, 1);
+            if (b.hp <= 0) {
+              // 폭탄 연쇄로 인덱스 j가 밀렸을 수 있으니 원래 인덱스 대신 객체로 다시 찾아 지운다.
+              const bi = st.bricks.indexOf(b);
+              if (bi >= 0) st.bricks.splice(bi, 1);
+            }
             if (st.fireT <= 0) {
               const overlapX = Math.min(ball.x - b.x, b.x + b.w - ball.x);
               const overlapY = Math.min(ball.y - b.y, b.y + b.h - ball.y);
@@ -2228,14 +2266,33 @@
   }
 
   let crashShown = false;
+  let crashBox = null;
+  let crashHideTimer = null;
+  // 멈춤을 감지해 복구한 뒤에도 배너가 세션 내내 남으면 진짜 오류를 가리고 화면만 지저분해진다.
+  // 배너는 일정 시간 뒤 스스로 사라지고, crashShown 도 함께 풀어 다음 오류를 다시 보여준다.
+  function hideCrash() {
+    if (crashHideTimer) { clearTimeout(crashHideTimer); crashHideTimer = null; }
+    if (crashBox) {
+      try {
+        if (crashBox.remove) crashBox.remove();
+        else if (crashBox.parentNode) crashBox.parentNode.removeChild(crashBox);
+      } catch (_) {}
+    }
+    crashBox = null;
+    crashShown = false;
+  }
   function showCrash(err) {
     try { console.error('[돌성구]', err); } catch (_) {}
-    if (crashShown) return;
-    crashShown = true;
-    const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fee2e2;color:#7f1d1d;font:700 11px/1.4 Pretendard,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #fca5a5;';
-    box.textContent = '오류: ' + ((err && err.message) || err);
-    document.body.appendChild(box);
+    const msg = '오류: ' + ((err && err.message) || err);
+    if (!crashShown) {
+      crashShown = true;
+      crashBox = document.createElement('div');
+      crashBox.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fee2e2;color:#7f1d1d;font:700 11px/1.4 Pretendard,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #fca5a5;';
+      document.body.appendChild(crashBox);
+    }
+    if (crashBox) crashBox.textContent = msg;
+    if (crashHideTimer) clearTimeout(crashHideTimer);
+    crashHideTimer = setTimeout(hideCrash, 4000);
   }
   window.addEventListener('error', e => showCrash(e.error || e.message));
 
