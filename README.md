@@ -3,7 +3,7 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `19` / versionName `1.0.18`
+- 버전: versionCode `20` / versionName `1.0.19`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
@@ -48,6 +48,7 @@
 - **1.0.18 — 광고 보상 타이밍**: 800ms 타이머로 광고와 무관하게 대국권을 주던 것을, 네이티브 `onAdShown` → `onAdClosed` 콜백 기반으로 바꿨다. `AndroidAds.isLoaded()` 로 광고 준비 여부를 먼저 확인하고, 광고가 실제로 뜨지 않았으면 지급하지 않고 안내만 한다(웹 미니앱은 기존 데모 동작 유지).
 - **1.0.18 — 이탈 3.5초 유예**: `visibilitychange` 에서 화면을 벗어난 시각을 기록해 **3.5초 이상** 벗어났을 때만 이탈로 센다(알림만 잠깐 봐도 5회 실격패로 가던 문제).
 - **1.0.18 — 안전·경미**: 재연결에서 `board_json` 과 `board` 둘 다 지원(서버 RPC 는 `board_json`), 저장돼 있던 남은 시간도 복원. 닉네임·채팅 발신자·기보 대국자를 `escHtml()` 로 이스케이프(XSS). 기보 저장이 `QuotaExceededError` 면 오래된 기보부터 지우고 재시도. 연속 착수 시 앞 수 착수음이 애니메이션에 덮여 사라지던 것을 앞 수 소리를 먼저 울리도록 보완.
+- **1.0.19 — Play Billing Library 8.3.0**: Play Console 이 7.1.1 을 막아("최신 수익 창출 기능을 사용하려면 8.0.0 이상으로 업데이트") `com.android.billingclient:billing:7.1.1` → `8.3.0` 으로 올렸다. 8.x 에서 `ProductDetailsResponseListener.onProductDetailsResponse` 가 `List<ProductDetails>` 대신 `QueryProductDetailsResult` 를 받게 바뀐 것에 맞춰 `queryProductDetailsAsync` 콜백을 `queryResult.getProductDetailsList()` 로 수정했다. 결제·소비·보류결제 흐름과 게임 기능은 그대로다.
 - 등급 확장(1.0.11): `rankIndexToGrade` 마지막에 `최태ONE`(8단, idx 25) → `TWO재용`(9단, idx 26) 추가(현장부소장 4~5단 → 현장소장 6~7단 → 최태ONE → TWO재용). `rankIndexToLabel`/승급 상한도 26으로 맞췄다.
 - 등급 아이콘(1.0.12): 모든 등급 문자열 앞에 `👷` 화이바 얼굴 + 직종/계급별 고유 아이콘을 달았다 — `👷🚦 유도원`, `👷🔥 화기감시자`, `👷🧱 석고조공`, `👷⚡ 전기조공`, `👷🔧 배관조공`, `👷🛠️ 석고기공`, `👷💡 전기기공`, `👷🗜️ 배관기공`, `👷🦺 안전팀장`, `👷🪧 석고팀장`, `👷🔌 전기팀장`, `👷⚙️ 배관팀장`, `👷🎖️ 현장부소장`, `👷🏆 현장소장`, `💎 최태ONE`, `👑 TWO재용`.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사

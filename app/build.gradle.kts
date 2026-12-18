@@ -10,8 +10,8 @@ android {
         applicationId = "com.kimwansu.jangginorogada"
         minSdk = 24
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.0.18"
+        versionCode = 20
+        versionName = "1.0.19"
     }
 
     buildTypes {
@@ -33,5 +33,5 @@ dependencies {
     // Google AdMob 전면 광고 SDK
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     // Google Play 인앱결제 (달 충전)
-    implementation("com.android.billingclient:billing:7.1.1")
+    implementation("com.android.billingclient:billing:8.3.0")
 }

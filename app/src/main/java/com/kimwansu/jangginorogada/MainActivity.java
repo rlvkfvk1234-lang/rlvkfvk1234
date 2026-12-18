@@ -861,7 +861,11 @@ public class MainActivity extends AppCompatActivity {
                                 .setProductType(BillingClient.ProductType.INAPP)
                                 .build()))
                 .build();
-        billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsList) -> {
+        // Billing Library 8.x: onProductDetailsResponse 가 List<ProductDetails> 대신
+        // QueryProductDetailsResult 를 넘긴다. 상품 목록은 getProductDetailsList() 로 꺼낸다.
+        billingClient.queryProductDetailsAsync(params, (billingResult, queryResult) -> {
+            List<ProductDetails> productDetailsList =
+                    queryResult == null ? null : queryResult.getProductDetailsList();
             if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK
                     || productDetailsList == null || productDetailsList.isEmpty()) {
                 Log.w(TAG, "상품 조회 실패: " + sku + " / " + billingResult.getResponseCode());
