@@ -3,10 +3,10 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `20` / versionName `1.0.19`
+- 버전: versionCode `21` / versionName `1.0.20`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
-- 결제: Google Play 인앱결제 (`AndroidBilling.purchase(sku)`, `janggi_moon_50/100/300/500/1000`, 소비 후 `window.onBillingSuccess(sku)`)
+- 결제: 없음 — 순수 광고(AdMob) 전용 무료 앱. 1.0.20에서 Google Play 인앱결제(Billing 라이브러리·`AndroidBilling` 브리지·`BILLING` 권한·유료 달 충전 UI)를 완전히 제거했다.
 - 음성: 네이티브 한국어 TTS (`AndroidTTS.speak(text, pitch, rate)`, `android.speech.tts.TextToSpeech` + `Locale.KOREAN`). WebView 의 `speechSynthesis` 가 안드로이드에서 무음이라 네이티브로 읽는다. Android 11+ TTS 엔진 탐색을 위해 매니페스트에 `<queries>` `TTS_SERVICE` 선언. 엔진이 0.25 미만 / 2.0 초과를 무음 처리하는 경우가 있어 1.0.4 에서 검증된 안전 범위(pitch `0.25`~`2.0`, rate `0.3`~`2.0`)로 자른다.
   - 1.0.13: `initTts()` 가 `setLanguage(Locale.KOREAN)` 뒤 `getVoices()` 를 훑어 **한국어 남성 보이스**(구글 TTS `ko-kr-x-ism-*` / `ko-kr-x-kod-*`, 그 외 이름·feature 의 `male`·`man`·`kor-m`, `female` 은 제외)를 골라 `setVoice()` 로 고정한다. 음성 데이터 미설치(`notInstalled`) 보이스는 감점하고 로컬 음성을 통신 음성보다 먼저 고른다. 남성 보이스가 없으면 기본 한국어 보이스를 그대로 쓴다. 게임은 pitch `0.36` / rate `1.18` 전송(`'영차, 장군!'`·`'영차, 멍군!'`·`'영차, 한 수 쉼!'`·`'이동 불가!'`).
 - 효과음: 네이티브 `AndroidAudio` (`@JavascriptInterface`) — 착수음·장군음은 1.0.14부터 **`SoundPool` + 실제 녹음 MP3**(`res/raw`), 입장음·미닫이문은 기존 `AudioTrack` 합성음을 그대로 쓴다. Web Audio 가 WebView 에서 무음이던 문제와, 삼성 게임 부스터 등이 `USAGE_GAME` 을 무음 처리하던 문제를 함께 피한다.
@@ -49,6 +49,7 @@
 - **1.0.18 — 이탈 3.5초 유예**: `visibilitychange` 에서 화면을 벗어난 시각을 기록해 **3.5초 이상** 벗어났을 때만 이탈로 센다(알림만 잠깐 봐도 5회 실격패로 가던 문제).
 - **1.0.18 — 안전·경미**: 재연결에서 `board_json` 과 `board` 둘 다 지원(서버 RPC 는 `board_json`), 저장돼 있던 남은 시간도 복원. 닉네임·채팅 발신자·기보 대국자를 `escHtml()` 로 이스케이프(XSS). 기보 저장이 `QuotaExceededError` 면 오래된 기보부터 지우고 재시도. 연속 착수 시 앞 수 착수음이 애니메이션에 덮여 사라지던 것을 앞 수 소리를 먼저 울리도록 보완.
 - **1.0.19 — Play Billing Library 8.3.0**: Play Console 이 7.1.1 을 막아("최신 수익 창출 기능을 사용하려면 8.0.0 이상으로 업데이트") `com.android.billingclient:billing:7.1.1` → `8.3.0` 으로 올렸다. 8.x 에서 `ProductDetailsResponseListener.onProductDetailsResponse` 가 `List<ProductDetails>` 대신 `QueryProductDetailsResult` 를 받게 바뀐 것에 맞춰 `queryProductDetailsAsync` 콜백을 `queryResult.getProductDetailsList()` 로 수정했다. 결제·소비·보류결제 흐름과 게임 기능은 그대로다.
+- **1.0.20 — 결제 제거·광고 전용**: 사용자 지시("장기 결제 없애버리고 수정해줘")로 Google Play 인앱결제를 전부 걷어냈다. `app/build.gradle.kts` 에서 `com.android.billingclient:billing:8.3.0` 의존성 제거, `AndroidManifest.xml` 에서 `com.android.vending.BILLING` 권한 제거, `MainActivity.java` 에서 `BillingClient`·`MOON_SKUS`·`PurchasesUpdatedListener`·`queryAndLaunch`·`AndroidBilling` 브리지·결제 콜백(`callJs`) 제거. `index.html` 상점에서 "🌙 달 충전 (Google Play 결제)" 섹션과 `MOON_SKUS`/`onBillingSuccess`/`onBillingError`/`.moon-pkg` 핸들러를 삭제했다. 출석체크·광고 보상 대국권·달 교환(대국권 6종·나무/메탈 장기알·닉네임/급수 초기화)은 그대로다. AdMob·SoundPool 사운드 24종·TTS·WebView 는 무변경.
 - 등급 확장(1.0.11): `rankIndexToGrade` 마지막에 `최태ONE`(8단, idx 25) → `TWO재용`(9단, idx 26) 추가(현장부소장 4~5단 → 현장소장 6~7단 → 최태ONE → TWO재용). `rankIndexToLabel`/승급 상한도 26으로 맞췄다.
 - 등급 아이콘(1.0.12): 모든 등급 문자열 앞에 `👷` 화이바 얼굴 + 직종/계급별 고유 아이콘을 달았다 — `👷🚦 유도원`, `👷🔥 화기감시자`, `👷🧱 석고조공`, `👷⚡ 전기조공`, `👷🔧 배관조공`, `👷🛠️ 석고기공`, `👷💡 전기기공`, `👷🗜️ 배관기공`, `👷🦺 안전팀장`, `👷🪧 석고팀장`, `👷🔌 전기팀장`, `👷⚙️ 배관팀장`, `👷🎖️ 현장부소장`, `👷🏆 현장소장`, `💎 최태ONE`, `👑 TWO재용`.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사

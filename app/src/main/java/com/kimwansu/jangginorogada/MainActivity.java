@@ -20,19 +20,6 @@ import android.webkit.WebViewClient;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.android.billingclient.api.BillingClient;
-import com.android.billingclient.api.BillingClientStateListener;
-import com.android.billingclient.api.BillingFlowParams;
-import com.android.billingclient.api.BillingResult;
-import com.android.billingclient.api.ConsumeParams;
-import com.android.billingclient.api.ConsumeResponseListener;
-import com.android.billingclient.api.PendingPurchasesParams;
-import com.android.billingclient.api.ProductDetails;
-import com.android.billingclient.api.Purchase;
-import com.android.billingclient.api.PurchasesUpdatedListener;
-import com.android.billingclient.api.QueryProductDetailsParams;
-import com.android.billingclient.api.QueryPurchasesParams;
-
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.FullScreenContentCallback;
@@ -41,13 +28,9 @@ import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 
-import org.json.JSONObject;
-
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
@@ -55,9 +38,9 @@ import java.util.Set;
 
 /**
  * '장기 노(로)가다' 앱 본체.
- * assets/index.html 게임을 WebView 로 띄우고, 광고(AdMob), 달 충전(Google Play 인앱결제),
- * 한국어 음성 안내(TTS), 효과음(SoundPool·AudioTrack)을 JavaScript 브리지
- * (AndroidAds / AndroidBilling / AndroidTTS / AndroidAudio)로 연결한다.
+ * assets/index.html 게임을 WebView 로 띄우고, 광고(AdMob), 한국어 음성 안내(TTS),
+ * 효과음(SoundPool·AudioTrack)을 JavaScript 브리지
+ * (AndroidAds / AndroidTTS / AndroidAudio)로 연결한다.
  */
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "JanggiApp";
@@ -66,8 +49,6 @@ public class MainActivity extends AppCompatActivity {
     private static final String INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-8350312636758479/5169217450";
     /** 광고 로드 실패 후 재시도 간격 (ms) */
     private static final long RETRY_DELAY_MS = 20_000L;
-    /** 결제 서비스 연결 대기 한도 (ms) */
-    private static final long BILLING_CONNECT_TIMEOUT_MS = 15_000L;
 
     private WebView webView;
 
@@ -102,12 +83,6 @@ public class MainActivity extends AppCompatActivity {
     private InterstitialAd interstitialAd;
     private boolean loadingAd = false;
 
-    // ---- 결제 ----
-    private BillingClient billingClient;
-    private boolean billingConnecting = false;
-    private String pendingSku = null;
-    private final Map<String, ProductDetails> productCache = new HashMap<>();
-
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -137,10 +112,9 @@ public class MainActivity extends AppCompatActivity {
         });
         webView.setWebChromeClient(new WebChromeClient());
         // 게임(HTML)에서 window.AndroidAds.showInterstitial() /
-        // window.AndroidBilling.purchase(sku) / window.AndroidTTS.speak(text, pitch, rate) /
+        // window.AndroidTTS.speak(text, pitch, rate) /
         // window.AndroidAudio.playEnter() · playSlidingDoor() 로 호출한다.
         webView.addJavascriptInterface(new AndroidAds(this), "AndroidAds");
-        webView.addJavascriptInterface(new AndroidBilling(this), "AndroidBilling");
         webView.addJavascriptInterface(new AndroidTTS(this), "AndroidTTS");
         webView.addJavascriptInterface(new AndroidAudio(this), "AndroidAudio");
         setContentView(webView);
@@ -152,8 +126,6 @@ public class MainActivity extends AppCompatActivity {
         initSoundPool();
         // AdMob 초기화 후 첫 전면 광고를 미리 받아 둔다.
         MobileAds.initialize(this, initializationStatus -> loadInterstitial());
-        // 인앱결제 클라이언트 연결 (첫 구매 때 기다리지 않도록 미리 붙여 둔다)
-        initBilling();
     }
 
     // ------------------------------------------------------------------
@@ -782,202 +754,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ------------------------------------------------------------------
-    // 인앱결제 (Google Play Billing) — 달 충전
-    // ------------------------------------------------------------------
-
-    private void initBilling() {
-        if (billingClient != null) return;
-        billingClient = BillingClient.newBuilder(getApplicationContext())
-                .setListener(new PurchasesUpdatedListener() {
-                    @Override
-                    public void onPurchasesUpdated(@NonNull BillingResult billingResult, List<Purchase> purchases) {
-                        handlePurchasesUpdated(billingResult, purchases);
-                    }
-                })
-                .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
-                .build();
-        connectBilling();
-    }
-
-    private void connectBilling() {
-        if (billingClient == null || billingConnecting || billingClient.isReady()) return;
-        billingConnecting = true;
-        billingClient.startConnection(new BillingClientStateListener() {
-            @Override
-            public void onBillingSetupFinished(@NonNull BillingResult billingResult) {
-                billingConnecting = false;
-                if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
-                    Log.i(TAG, "결제 서비스 연결됨");
-                    consumeLeftovers();
-                    String sku = pendingSku;
-                    pendingSku = null;
-                    if (sku != null) queryAndLaunch(sku);
-                } else {
-                    Log.w(TAG, "결제 서비스 연결 실패: " + billingResult.getResponseCode());
-                }
-            }
-
-            @Override
-            public void onBillingServiceDisconnected() {
-                billingConnecting = false;
-                Log.w(TAG, "결제 서비스 연결 끊김");
-            }
-        });
-    }
-
-    /** 구매 요청. 연결이 아직 안 됐으면 붙은 뒤에 이어서 진행한다. */
-    private void startPurchase(String sku) {
-        if (sku == null || sku.trim().isEmpty()) {
-            callBillingError("상품 정보가 없습니다.");
-            return;
-        }
-        if (billingClient == null) initBilling();
-        if (billingClient.isReady()) {
-            queryAndLaunch(sku);
-            return;
-        }
-        pendingSku = sku;
-        connectBilling();
-        // 연결이 오래 걸리면 게임이 계속 기다리지 않도록 알려 준다(연결되면 pendingSku 로 다시 진행).
-        handler.postDelayed(() -> {
-            if (pendingSku != null && !billingClient.isReady()) {
-                pendingSku = null;
-                callBillingError("결제 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.");
-            }
-        }, BILLING_CONNECT_TIMEOUT_MS);
-    }
-
-    /** 상품 정보를 (캐시에 없으면) 조회한 뒤 결제 창을 띄운다. */
-    private void queryAndLaunch(String sku) {
-        ProductDetails cached = productCache.get(sku);
-        if (cached != null) {
-            launchFlow(cached);
-            return;
-        }
-        QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
-                .setProductList(Collections.singletonList(
-                        QueryProductDetailsParams.Product.newBuilder()
-                                .setProductId(sku)
-                                .setProductType(BillingClient.ProductType.INAPP)
-                                .build()))
-                .build();
-        // Billing Library 8.x: onProductDetailsResponse 가 List<ProductDetails> 대신
-        // QueryProductDetailsResult 를 넘긴다. 상품 목록은 getProductDetailsList() 로 꺼낸다.
-        billingClient.queryProductDetailsAsync(params, (billingResult, queryResult) -> {
-            List<ProductDetails> productDetailsList =
-                    queryResult == null ? null : queryResult.getProductDetailsList();
-            if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK
-                    || productDetailsList == null || productDetailsList.isEmpty()) {
-                Log.w(TAG, "상품 조회 실패: " + sku + " / " + billingResult.getResponseCode());
-                callBillingError("상품을 찾을 수 없습니다 (" + sku + ")");
-                return;
-            }
-            ProductDetails details = productDetailsList.get(0);
-            productCache.put(sku, details);
-            launchFlow(details);
-        });
-    }
-
-    private void launchFlow(ProductDetails details) {
-        List<BillingFlowParams.ProductDetailsParams> list = new ArrayList<>();
-        list.add(BillingFlowParams.ProductDetailsParams.newBuilder()
-                .setProductDetails(details)
-                .build());
-        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(list)
-                .build();
-        BillingResult result = billingClient.launchBillingFlow(this, flowParams);
-        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-            Log.w(TAG, "결제 창 열기 실패: " + result.getResponseCode());
-            callBillingError("결제 창을 열 수 없습니다 (" + result.getResponseCode() + ")");
-        }
-    }
-
-    private void handlePurchasesUpdated(BillingResult billingResult, List<Purchase> purchases) {
-        int code = billingResult.getResponseCode();
-        if (code == BillingClient.BillingResponseCode.OK && purchases != null) {
-            for (Purchase purchase : purchases) handlePurchase(purchase);
-        } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
-            callBillingError("결제가 취소되었습니다.");
-        } else {
-            String msg = billingResult.getDebugMessage() == null ? "" : billingResult.getDebugMessage();
-            Log.w(TAG, "결제 오류: " + code + " " + msg);
-            callBillingError("결제 오류 (" + code + ") " + msg);
-        }
-    }
-
-    /** 결제 완료 → 소비(consume) → 게임에 지급 알림(window.onBillingSuccess). */
-    private void handlePurchase(Purchase purchase) {
-        if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) {
-            // 보류(PENDING) 결제: 승인되면 다시 콜백이 온다.
-            callBillingError("결제가 보류 중입니다. 승인되면 자동으로 반영됩니다.");
-            return;
-        }
-        final String sku = purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0);
-        ConsumeParams consumeParams = ConsumeParams.newBuilder()
-                .setPurchaseToken(purchase.getPurchaseToken())
-                .build();
-        billingClient.consumeAsync(consumeParams, new ConsumeResponseListener() {
-            @Override
-            public void onConsumeResponse(@NonNull BillingResult billingResult, @NonNull String purchaseToken) {
-                if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                    // 소비에 실패해도 결제는 이미 끝났으니 지급은 하고, 남은 구매는 다음 실행 때 정리한다.
-                    Log.w(TAG, "소비 실패: " + billingResult.getResponseCode());
-                }
-                callJs("onBillingSuccess", JSONObject.quote(sku));
-            }
-        });
-    }
-
-    /** 이전 실행에서 소비되지 않고 남은 구매를 조용히 정리한다(같은 상품 재구매가 막히지 않도록). */
-    private void consumeLeftovers() {
-        if (billingClient == null || !billingClient.isReady()) return;
-        billingClient.queryPurchasesAsync(
-                QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
-                (billingResult, purchases) -> {
-                    if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK || purchases == null) return;
-                    for (Purchase purchase : purchases) {
-                        if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
-                        billingClient.consumeAsync(
-                                ConsumeParams.newBuilder().setPurchaseToken(purchase.getPurchaseToken()).build(),
-                                (r, token) -> {
-                                });
-                    }
-                });
-    }
-
-    /** 게임(JavaScript)에서 호출하는 결제 다리. */
-    public static class AndroidBilling {
-        private final MainActivity activity;
-
-        AndroidBilling(MainActivity activity) {
-            this.activity = activity;
-        }
-
-        @JavascriptInterface
-        public void purchase(String sku) {
-            activity.runOnUiThread(() -> activity.startPurchase(sku));
-        }
-    }
-
-    // ------------------------------------------------------------------
     // WebView ↔ JavaScript
     // ------------------------------------------------------------------
-
-    private void callBillingError(String message) {
-        callJs("onBillingError", JSONObject.quote(message == null ? "" : message));
-    }
-
-    /** window.<함수명>(<인자>) 을 호출한다. 게임에 그 함수가 없으면 아무 일도 하지 않는다. */
-    private void callJs(final String functionName, final String jsonArg) {
-        if (webView == null) return;
-        final String script = "(function(){try{if(window." + functionName + "){window."
-                + functionName + "(" + jsonArg + ");}}catch(e){}})();";
-        webView.post(() -> {
-            if (webView == null) return;
-            webView.evaluateJavascript(script, null);
-        });
-    }
 
     /** 인자 없는 window.<함수명>() 호출. */
     private void notifyWeb(final String functionName) {
@@ -1028,16 +806,8 @@ public class MainActivity extends AppCompatActivity {
             tts = null;
             ttsReady = false;
         }
-        if (billingClient != null) {
-            try {
-                billingClient.endConnection();
-            } catch (Exception ignored) {
-            }
-            billingClient = null;
-        }
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidAds");
-            webView.removeJavascriptInterface("AndroidBilling");
             webView.removeJavascriptInterface("AndroidTTS");
             webView.removeJavascriptInterface("AndroidAudio");
             webView.destroy();

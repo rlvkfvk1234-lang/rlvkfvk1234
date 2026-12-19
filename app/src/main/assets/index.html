@@ -603,15 +603,6 @@
       <button class="ctrl-btn primary" id="checkinBtn" type="button" style="padding:8px 12px;white-space:nowrap;">출석하기</button>
     </div>
 
-    <div class="opt-label">🌙 달 충전 (Google Play 결제)</div>
-    <div id="moonPkgList" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-      <button class="ctrl-btn primary moon-pkg" data-moon="50" data-krw="1100" type="button" style="padding:8px 6px;font-size:11.5px;">🌙 50개 · <b>₩1,100</b></button>
-      <button class="ctrl-btn primary moon-pkg" data-moon="100" data-krw="2200" type="button" style="padding:8px 6px;font-size:11.5px;">🌙 100개 · <b>₩2,200</b></button>
-      <button class="ctrl-btn primary moon-pkg" data-moon="300" data-krw="5900" type="button" style="padding:8px 6px;font-size:11.5px;">🌙 300개 · <b>₩5,900</b></button>
-      <button class="ctrl-btn primary moon-pkg" data-moon="500" data-krw="9900" type="button" style="padding:8px 6px;font-size:11.5px;">🌙 500개 · <b>₩9,900</b></button>
-      <button class="ctrl-btn primary moon-pkg" data-moon="1000" data-krw="18900" type="button" style="grid-column:1 / -1;padding:9px 6px;font-size:12px;">🌙 1,000개 (최대 · ~14% 할인) · <b>₩18,900</b></button>
-    </div>
-
     <div class="opt-label">달(🌙) 장기알 교환</div>
     <div class="shop-card">
       <div>
@@ -748,7 +739,7 @@
         &nbsp;&nbsp;- 🎖️ 5·6등: 각 1만 5천 원
       </div>
       <div style="font-size:10.5px;color:#785636;line-height:1.45;margin-top:2px;">
-        ※ 본 행사는 유료 아이템·스킨 결제와 무관한 순수 실력 기반 무료 오프라인 친선 대회이며, Google과는 관련이 없는 자체 운영 이벤트입니다.
+        ※ 본 행사는 순수 실력 기반 무료 오프라인 친선 대회이며, Google과는 관련이 없는 자체 운영 이벤트입니다.
       </div>
       <div style="font-size:10px;color:#8c6844;margin-top:4px;border-top:1px dashed #d6b68c;padding-top:4px;width:100%;">
         © 2026 장기 노(로)가다 (개발: 김완수). All rights reserved.
@@ -3257,32 +3248,6 @@
   };
   const ADMOB_APP_ID = 'ca-app-pub-8350312636758479~1070190349';
   const ADMOB_INTERSTITIAL_ID = 'ca-app-pub-8350312636758479/5169217450';
-  const MOON_SKUS = { janggi_moon_50: 50, janggi_moon_100: 100, janggi_moon_300: 300, janggi_moon_500: 500, janggi_moon_1000: 1000 };
-  window.onBillingSuccess = (sku) => {
-    const moon = MOON_SKUS[sku];
-    if (!moon) return;
-    myStars += moon;
-    saveStore('jg_stars', myStars);
-    playAlert('shop');
-    syncShopUI();
-    showBanner(`🌙 ${moon}개 Google Play 결제 완료!`, 2400);
-  };
-  window.onBillingError = (msg) => {
-    showBanner(msg ? `결제 취소/오류: ${msg}` : '결제가 취소되었습니다.', 2200);
-  };
-  document.querySelectorAll('.moon-pkg').forEach(btn => {
-    btn.onclick = () => {
-      const moon = Number(btn.dataset.moon);
-      const krw = Number(btn.dataset.krw);
-      const sku = `janggi_moon_${moon}`;
-      if (window.AndroidBilling && typeof window.AndroidBilling.purchase === 'function') {
-        try { window.AndroidBilling.purchase(sku); }
-        catch (e) { showBanner('인앱결제 호출 중 오류가 발생했어요.', 2200); }
-      } else {
-        showBanner(`Google Play 앱에서 결제됩니다 (₩${krw.toLocaleString()} · ${sku})`, 2400);
-      }
-    };
-  });
   // 광고 보고 1판 더 — 광고가 실제로 떠서 닫힌 뒤(onAdShown → onAdClosed)에만 준다.
   // 예전에는 800ms 타이머로 광고 결과와 무관하게 지급됐다.
   let pendingAdGrant = null;    // 지급 대기 중인 보상
