@@ -44,5 +44,5 @@ dependencies {
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.9.24"))
     implementation("androidx.appcompat:appcompat:1.7.0")
     // Google AdMob 전면 광고 SDK (광고 전용 — Billing 라이브러리 없음)
-    implementation("com.google.android.gms:play-services-ads:25.5.0")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 }
