@@ -141,15 +141,17 @@ class RingActivity : AppCompatActivity() {
         // 1) 소리·진동 즉시 정지 (광고가 뜨기 전에)
         AlarmRingService.stopNow(this)
 
-        // 2) 예약 정리 / 다음 알람 예약
+        // 2) 예약 정리 / 다음 알람 예약 (저장된 최신 상태를 다시 읽는다)
         val a = alarm
         if (a != null) {
-            if (a.days == 0) {
-                a.enabled = false
-                AlarmStore.upsert(this, a)
-                AlarmScheduler.cancel(this, a.id)
+            val latest = AlarmStore.find(this, a.id) ?: a
+            if (latest.days == 0 || !latest.enabled) {
+                // 한 번만 알람, 또는 울리는 동안 사용자가 꺼 둔 알람
+                latest.enabled = false
+                AlarmStore.upsert(this, latest)
+                AlarmScheduler.cancel(this, latest.id)
             } else {
-                AlarmScheduler.schedule(this, a)
+                AlarmScheduler.schedule(this, latest)
             }
         }
 
@@ -170,10 +172,14 @@ class RingActivity : AppCompatActivity() {
 
         val a = alarm
         if (a != null) {
-            val mins = if (a.snoozeMinutes > 0) a.snoozeMinutes else 5
-            AlarmScheduler.cancel(this, a.id)
-            if (a.enabled && a.days != 0) AlarmScheduler.schedule(this, a)
-            AlarmScheduler.scheduleSnooze(this, a.id, mins)
+            val latest = AlarmStore.find(this, a.id) ?: a
+            val mins = if (latest.snoozeMinutes > 0) latest.snoozeMinutes else 5
+            AlarmScheduler.cancel(this, latest.id)
+            if (latest.days == 0 || latest.enabled) {
+                // 반복 알람이면 다음 정규 회차도 다시 예약
+                if (latest.days != 0) AlarmScheduler.schedule(this, latest)
+                AlarmScheduler.scheduleSnooze(this, latest.id, mins)
+            }
         }
         finish()
     }
