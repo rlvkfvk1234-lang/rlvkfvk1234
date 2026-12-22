@@ -49,3 +49,23 @@ dependencies {
 tasks.matching { it.name == "bundleRelease" }.configureEach {
     dependsOn("lintRelease")
 }
+
+// CI 로그에서 린트 결과 요약을 볼 수 있게 출력한다.
+tasks.matching { it.name == "lintRelease" }.configureEach {
+    doLast {
+        val xml = layout.buildDirectory.file("reports/lint-results-release.xml").get().asFile
+        if (xml.exists()) {
+            val text = xml.readText()
+            val issues = Regex("<issue\\b[^>]*>").findAll(text).toList()
+            val errors = issues.count { it.value.contains("severity=\"Error\"") || it.value.contains("severity=\"Fatal\"") }
+            val warnings = issues.count { it.value.contains("severity=\"Warning\"") }
+            println("LINT_SUMMARY errors=$errors warnings=$warnings")
+            issues.take(60).forEach { m ->
+                val id = Regex("id=\"([^\"]+)\"").find(m.value)?.groupValues?.get(1) ?: "?"
+                val sev = Regex("severity=\"([^\"]+)\"").find(m.value)?.groupValues?.get(1) ?: "?"
+                val msg = Regex("message=\"([^\"]*)\"").find(m.value)?.groupValues?.get(1) ?: ""
+                println("LINT_ISSUE $sev $id: $msg")
+            }
+        }
+    }
+}

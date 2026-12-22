@@ -49,12 +49,13 @@ object AlarmScheduler {
 
     private fun setAlarmClock(context: Context, am: AlarmManager, requestCode: Int, triggerAt: Long, alarmId: Long) {
         val pi = ringPendingIntent(context, requestCode, alarmId)
+        // 시스템 '다음 알람' 표시를 누르면 알람 목록이 열리게 한다.
+        // (울림 화면(RingActivity)은 실제로 울릴 때만 뜨도록 여기서 가리키지 않는다)
         val showIntent = PendingIntent.getActivity(
             context,
             requestCode,
-            Intent(context, RingActivity::class.java).apply {
-                putExtra(EXTRA_ALARM_ID, alarmId)
-                putExtra(EXTRA_SNOOZE, requestCode >= SNOOZE_OFFSET)
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

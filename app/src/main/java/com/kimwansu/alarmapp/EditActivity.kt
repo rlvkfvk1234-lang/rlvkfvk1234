@@ -3,7 +3,6 @@ package com.kimwansu.alarmapp
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.Ringtone
 import android.media.RingtoneManager
@@ -498,12 +497,6 @@ class EditActivity : AppCompatActivity() {
         try {
             if (option.rawResId != 0) {
                 val mp = MediaPlayer.create(this, option.rawResId) ?: return
-                mp.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
                 mp.isLooping = false
                 mp.setVolume(0.85f, 0.85f)
                 mp.setOnCompletionListener { stopPreview() }

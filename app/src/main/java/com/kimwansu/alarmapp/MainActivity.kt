@@ -237,7 +237,11 @@ class MainActivity : AppCompatActivity() {
             true
         )
         infoCol.addView(repeatText)
-        val subLabel = alarm.label.ifBlank { SoundOption.byKey(alarm.soundKey).title }
+        val subLabel = when {
+            alarm.label.isNotBlank() -> alarm.label
+            !alarm.sound -> "소리 없음"
+            else -> SoundOption.byKey(alarm.soundKey).title
+        }
         val subText = textView(subLabel, 14f, Palette.TEXT_SUB, false)
         val slp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,

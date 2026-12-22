@@ -121,15 +121,8 @@ class AlarmRingService : Service() {
             return
         }
         try {
-            val mp = MediaPlayer.create(this, option.rawResId)
-                ?: throw IllegalStateException("MediaPlayer.create returned null")
-            mp.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            mp.isLooping = true
+            val mp = createRawPlayer(option.rawResId)
+                ?: throw IllegalStateException("MediaPlayer returned null")
             mp.setVolume(FADE_START_VOLUME, FADE_START_VOLUME)
             mp.start()
             mediaPlayer = mp
@@ -138,6 +131,43 @@ class AlarmRingService : Service() {
             Log.w(TAG, "built-in sound failed, falling back to system alarm tone", e)
             startSystemAlarmSound()
         }
+    }
+
+    /**
+     * res/raw 의 내장 알람음 플레이어. 준비(prepare)까지 끝난 상태로 돌려준다.
+     * 알람 스트림(USAGE_ALARM)으로 재생하도록 prepare 전에 AudioAttributes 를 정한다.
+     */
+    private fun createRawPlayer(resId: Int): MediaPlayer? {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        try {
+            val afd = resources.openRawResourceFd(resId)
+            if (afd != null) {
+                val mp = MediaPlayer()
+                try {
+                    mp.setAudioAttributes(attrs)
+                    afd.use { fd -> mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+                    mp.isLooping = true
+                    mp.prepare()
+                    return mp
+                } catch (e: Exception) {
+                    try {
+                        mp.release()
+                    } catch (x: Exception) {
+                        // ignore
+                    }
+                    throw e
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "openRawResourceFd failed, falling back to MediaPlayer.create", e)
+        }
+        val mp = MediaPlayer.create(this, resId) ?: return null
+        mp.setAudioAttributes(attrs)
+        mp.isLooping = true
+        return mp
     }
 
     private fun startSystemAlarmSound() {
