@@ -51,9 +51,44 @@ class PowerButtonView @JvmOverloads constructor(
     private val innerRingOff = Color.parseColor("#F2EBD9")
     private val innerRingOn = Color.parseColor("#FFD98A")
 
+    // 그리기 중 할당을 피하려고 크기가 정해질 때 한 번만 만든다.
+    private var cx = 0f
+    private var cy = 0f
+    private var baseR = 0f
+    private var glowShader: RadialGradient? = null
+    private var discShaderOff: LinearGradient? = null
+    private var discShaderOn: LinearGradient? = null
+
     init {
         isClickable = true
         isFocusable = true
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        cx = w / 2f
+        cy = h / 2f
+        baseR = minOf(w, h) * 0.5f
+        if (baseR <= 0f) return
+        val maxDiscR = baseR * 0.62f
+        glowShader = RadialGradient(
+            cx, cy, baseR,
+            intArrayOf(
+                Color.argb(170, 255, 186, 46),
+                Color.argb(90, 255, 200, 70),
+                Color.argb(0, 255, 210, 90)
+            ),
+            floatArrayOf(0.30f, 0.66f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        discShaderOff = LinearGradient(
+            cx, cy - maxDiscR, cx, cy + maxDiscR,
+            colorOffTop, colorOffBottom, Shader.TileMode.CLAMP
+        )
+        discShaderOn = LinearGradient(
+            cx, cy - maxDiscR, cx, cy + maxDiscR,
+            colorOnTop, colorOnBottom, Shader.TileMode.CLAMP
+        )
     }
 
     fun setOn(on: Boolean, animate: Boolean = true) {
@@ -83,26 +118,17 @@ class PowerButtonView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val cx = width / 2f
-        val cy = height / 2f
-        val baseR = minOf(width, height) * 0.5f
+        if (baseR <= 0f) return
         val discR = baseR * 0.62f * (1f - 0.045f * pressProgress)
         val g = glowProgress
 
         // 켜졌을 때 바깥으로 번지는 밝은 빛무리
-        if (g > 0.01f) {
-            val glowR = baseR
-            glowPaint.shader = RadialGradient(
-                cx, cy, glowR,
-                intArrayOf(
-                    Color.argb((170 * g).toInt(), 255, 186, 46),
-                    Color.argb((90 * g).toInt(), 255, 200, 70),
-                    Color.argb(0, 255, 210, 90)
-                ),
-                floatArrayOf(0.30f, 0.66f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(cx, cy, glowR, glowPaint)
+        val glow = glowShader
+        if (g > 0.01f && glow != null) {
+            glowPaint.shader = glow
+            glowPaint.alpha = (255f * g).toInt().coerceIn(0, 255)
+            canvas.drawCircle(cx, cy, baseR, glowPaint)
+            glowPaint.alpha = 255
         }
 
         // 바깥 고리
@@ -115,14 +141,20 @@ class PowerButtonView @JvmOverloads constructor(
         ringPaint.color = blend(innerRingOff, innerRingOn, g)
         canvas.drawCircle(cx, cy, baseR * 0.70f, ringPaint)
 
-        // 원판 그라디언트
-        discPaint.shader = LinearGradient(
-            cx, cy - discR, cx, cy + discR,
-            blend(colorOffTop, colorOnTop, g),
-            blend(colorOffBottom, colorOnBottom, g),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, cy, discR, discPaint)
+        // 원판: 꺼짐 그라디언트 위에 켜짐 그라디언트를 g 만큼 겹친다
+        val offShader = discShaderOff
+        val onShader = discShaderOn
+        if (offShader != null && onShader != null) {
+            discPaint.shader = offShader
+            discPaint.alpha = 255
+            canvas.drawCircle(cx, cy, discR, discPaint)
+            if (g > 0.01f) {
+                discPaint.shader = onShader
+                discPaint.alpha = (255f * g).toInt().coerceIn(0, 255)
+                canvas.drawCircle(cx, cy, discR, discPaint)
+                discPaint.alpha = 255
+            }
+        }
 
         // 전원 아이콘 (위가 열린 원호 + 세로선)
         iconPaint.strokeWidth = discR * 0.115f
