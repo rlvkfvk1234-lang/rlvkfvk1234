@@ -11,12 +11,17 @@ import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.util.Log;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -29,12 +34,12 @@ import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * '장기 노(로)가다' 앱 본체.
@@ -50,7 +55,13 @@ public class MainActivity extends AppCompatActivity {
     /** 광고 로드 실패 후 재시도 간격 (ms) */
     private static final long RETRY_DELAY_MS = 20_000L;
 
+    /** WebView 를 담는 루트 컨테이너. 렌더러가 죽으면 이 안에서 WebView 를 갈아 끼운다. */
+    private FrameLayout rootContainer;
     private WebView webView;
+    /** onDestroy 이후인지. 파괴된 Activity 에 광고 로드·JS 호출을 하지 않게 막는다. */
+    private volatile boolean destroyed = false;
+    /** 뒤로가기 두 번 누르면 종료(로비에서만) — 마지막으로 누른 시각. */
+    private long lastBackPressedAt = 0L;
 
     // ---- 음성 (한국어 TTS) ----
     private TextToSpeech tts;
@@ -65,17 +76,19 @@ public class MainActivity extends AppCompatActivity {
 
     // ---- 착수음 (네이티브 SoundPool — 실제 녹음 원목 소리) ----
     /** res/raw 의 실제 녹음 MP3 를 미리 올려 두고 지연 없이 재생하는 플레이어. */
-    private SoundPool soundPool;
+    private volatile SoundPool soundPool;
     private int sfxSlideId;     // 졸(S) · 사(G) · 왕(K) — 나무판 위를 스윽~ 톡
     private int sfxChariotId;   // 차(R) · 포(P) — 단단하고 묵직한 원목 보드 타격
     private int sfxElephantId;  // 상(E) — 가장 묵직한 원목 "쿵!"
     private int sfxHorseId;     // 마(H) — 묵직한 나무 보드 타격
     private int sfxBombId;      // 장군 · 멍군 — 손이 판을 내리치는 강타
+    private int sfxCaptureId;   // 기물을 먹는 순간 — 원목 알이 부딪히는 묵직한 "딱-쾅!" (1.0.22)
     /**
      * 성우 음성 19종 — 종류 이름("check", "cnt7" …) → SoundPool 사운드 id.
      * 표로 관리해서 음성이 늘어도 재생 코드를 고칠 필요가 없다.
+     * JS 브리지(JavaBridge 스레드)에서 읽고 메인 스레드에서 채우므로 동시 읽기에 안전한 맵을 쓴다.
      */
-    private final Map<String, Integer> voiceMap = new HashMap<>();
+    private final Map<String, Integer> voiceMap = new ConcurrentHashMap<>();
     /** 로드가 끝난 사운드 id. 로드 전에 play() 를 불러도 조용히 넘어가도록 확인한다. */
     private final Set<Integer> loadedSfxIds = Collections.synchronizedSet(new HashSet<>());
 
@@ -90,9 +103,92 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(0xFF261A11); // 게임 배경과 같은 어두운 나무색 (흰 화면 깜빡임 방지)
-        WebSettings s = webView.getSettings();
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(0xFF261A11); // 게임 배경과 같은 어두운 나무색 (흰 화면 깜빡임 방지)
+        setContentView(rootContainer);
+
+        // 뒤로가기(버튼·제스처)를 항상 우리가 처리한다.
+        // Android 16(targetSdk 36)부터는 onBackPressed 가 아예 호출되지 않아, 대국 중 가장자리 스와이프 한 번에
+        // 앱이 통째로 꺼져 버렸다. OnBackPressedCallback + 매니페스트 opt-out 으로 그 경로를 막는다.
+        setupBackHandler();
+
+        // 한국어 TTS 엔진 초기화 (WebView 의 speechSynthesis 는 안드로이드에서 동작하지 않아 네이티브 TTS 로 읽어 준다)
+        initTts();
+        // 착수음(실제 녹음 원목 MP3) 플레이어 초기화 — 첫 수부터 바로 울리도록 WebView 로드 전에 미리 채워 둔다.
+        initSoundPool();
+        // WebView 생성 + 게임(index.html) 로드
+        attachWebView();
+
+        // AdMob 초기화 후 첫 전면 광고를 미리 받아 둔다.
+        MobileAds.initialize(this, initializationStatus -> loadInterstitial());
+    }
+
+    // ------------------------------------------------------------------
+    // 뒤로가기 — 대국 중에는 앱을 끄지 않는다 (1.0.22)
+    // ------------------------------------------------------------------
+
+    private void setupBackHandler() {
+        try {
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    handleBackPressed();
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "뒤로가기 핸들러 등록 실패: " + t.getMessage());
+        }
+    }
+
+    /**
+     * 뒤로가기 처리. JS(window.__jchkBack)가 '모달 닫기·대국 중 안내' 로 소비하면 아무 것도 하지 않고,
+     * 로비처럼 JS 가 소비하지 않으면 두 번 눌러 종료하도록 안내한다.
+     */
+    private void handleBackPressed() {
+        final WebView wv = webView;
+        if (wv == null || destroyed) {
+            onBackNotConsumed();
+            return;
+        }
+        try {
+            wv.evaluateJavascript(
+                    "(function(){ try { return (window.__jchkBack && window.__jchkBack()) ? '1' : '0'; } catch(e) { return '0'; } })()",
+                    value -> {
+                        boolean consumed = value != null && value.contains("1");
+                        if (!consumed) onBackNotConsumed();
+                    });
+        } catch (Throwable t) {
+            onBackNotConsumed();
+        }
+    }
+
+    /** 로비에서 뒤로가기: 한 번은 안내, 2.5초 안에 한 번 더 누르면 앱 종료. */
+    private void onBackNotConsumed() {
+        if (destroyed || isFinishing() || isDestroyed()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastBackPressedAt < 2500L) {
+            lastBackPressedAt = 0L;
+            finish();
+            return;
+        }
+        lastBackPressedAt = now;
+        try {
+            Toast.makeText(this, "뒤로 한 번 더 누르면 앱을 종료합니다", Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // WebView 생성 / 렌더러 복구 (1.0.22)
+    // ------------------------------------------------------------------
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void attachWebView() {
+        if (destroyed || isFinishing() || isDestroyed()) return;
+        final WebView wv = new WebView(this);
+        webView = wv;
+        wv.setBackgroundColor(0xFF261A11);
+        WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
@@ -101,31 +197,76 @@ public class MainActivity extends AppCompatActivity {
         s.setBuiltInZoomControls(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        webView.setWebViewClient(new WebViewClient() {
+        wv.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (view != webView) return;
                 // 화면이 다 뜨면 네이티브에서 직접 "뜨르르른~" 입장음을 한 번 울린다.
                 // (터치가 없어도, WebView 오디오가 막혀 있어도 무조건 소리가 나도록 하는 안전장치)
                 playEnterSoundOnce();
             }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                boolean crashed = false;
+                try {
+                    if (detail != null && android.os.Build.VERSION.SDK_INT >= 26) crashed = detail.didCrash();
+                } catch (Throwable ignored) {
+                }
+                Log.e(TAG, "WebView 렌더러 프로세스 종료 (crash=" + crashed + ") — 앱은 유지하고 화면을 다시 만든다");
+                handleRenderProcessGone(view);
+                // true 를 돌려줘야 한다. false 면 WebView 가 앱 프로세스를 통째로 죽인다.
+                return true;
+            }
         });
-        webView.setWebChromeClient(new WebChromeClient());
+        wv.setWebChromeClient(new WebChromeClient());
         // 게임(HTML)에서 window.AndroidAds.showInterstitial() /
         // window.AndroidTTS.speak(text, pitch, rate) /
         // window.AndroidAudio.playEnter() · playSlidingDoor() 로 호출한다.
-        webView.addJavascriptInterface(new AndroidAds(this), "AndroidAds");
-        webView.addJavascriptInterface(new AndroidTTS(this), "AndroidTTS");
-        webView.addJavascriptInterface(new AndroidAudio(this), "AndroidAudio");
-        setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
+        wv.addJavascriptInterface(new AndroidAds(this), "AndroidAds");
+        wv.addJavascriptInterface(new AndroidTTS(this), "AndroidTTS");
+        wv.addJavascriptInterface(new AndroidAudio(this), "AndroidAudio");
+        try {
+            if (rootContainer != null) {
+                rootContainer.removeAllViews();
+                rootContainer.addView(wv, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "WebView 컨테이너 추가 실패: " + t.getMessage());
+        }
+        wv.loadUrl("file:///android_asset/index.html");
+    }
 
-        // 한국어 TTS 엔진 초기화 (WebView 의 speechSynthesis 는 안드로이드에서 동작하지 않아 네이티브 TTS 로 읽어 준다)
-        initTts();
-        // 착수음(실제 녹음 원목 MP3) 플레이어 초기화 — 첫 수부터 바로 울리도록 미리 로드한다.
-        initSoundPool();
-        // AdMob 초기화 후 첫 전면 광고를 미리 받아 둔다.
-        MobileAds.initialize(this, initializationStatus -> loadInterstitial());
+    /**
+     * WebView 렌더러 프로세스가 죽었을 때(메모리 부족으로 시스템이 죽였거나 렌더러 크래시):
+     * 죽은 WebView 는 더 이상 쓸 수 없으므로 걷어 내고 새 WebView 로 게임 화면을 다시 띄운다.
+     * 대국 상태는 HTML 이 localStorage(jg_active_game)에 매 수마다 저장하므로 자동으로 재연결된다.
+     */
+    private void handleRenderProcessGone(WebView dead) {
+        if (dead == null || dead != webView) return;
+        webView = null;
+        try {
+            if (rootContainer != null) rootContainer.removeView(dead);
+        } catch (Throwable ignored) {
+        }
+        try {
+            dead.removeJavascriptInterface("AndroidAds");
+            dead.removeJavascriptInterface("AndroidTTS");
+            dead.removeJavascriptInterface("AndroidAudio");
+            dead.destroy();
+        } catch (Throwable ignored) {
+        }
+        handler.post(() -> {
+            if (destroyed || isFinishing() || isDestroyed()) return;
+            try {
+                attachWebView();
+                Toast.makeText(MainActivity.this, "화면을 다시 불러왔어요", Toast.LENGTH_SHORT).show();
+            } catch (Throwable t) {
+                Log.e(TAG, "WebView 재생성 실패: " + t.getMessage());
+            }
+        });
     }
 
     // ------------------------------------------------------------------
@@ -196,7 +337,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 Log.w(TAG, "한국어 남성 보이스 없음 — 기본 보이스 유지");
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.w(TAG, "남성 보이스 선택 실패: " + e.getMessage());
         }
     }
@@ -214,7 +355,7 @@ public class MainActivity extends AppCompatActivity {
             tts.setPitch(Math.max(0.25f, Math.min(2.0f, pitch)));
             tts.setSpeechRate(Math.max(0.3f, Math.min(2.0f, rate)));
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jg_tts_" + System.currentTimeMillis());
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.w(TAG, "TTS 발화 실패: " + e.getMessage());
         }
     }
@@ -229,7 +370,18 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void speak(final String text, final float pitch, final float rate) {
-            activity.runOnUiThread(() -> activity.speakNow(text, pitch, rate));
+            // JS 브리지 스레드에서 예외가 빠져나가면 앱 프로세스가 통째로 죽는다. 모든 브리지 진입점은 여기서 막는다.
+            try {
+                activity.runOnUiThread(() -> {
+                    try {
+                        activity.speakNow(text, pitch, rate);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "TTS 발화 예외: " + t.getMessage());
+                    }
+                });
+            } catch (Throwable t) {
+                Log.w(TAG, "TTS 호출 예외: " + t.getMessage());
+            }
         }
     }
 
@@ -245,15 +397,23 @@ public class MainActivity extends AppCompatActivity {
             if (enterSoundPlayed) return;
             enterSoundPlayed = true;
         }
-        playPcm(synthEnterSound());
+        playEnterSound();
     }
 
     void playEnterSound() {
-        playPcm(synthEnterSound());
+        try {
+            playPcm(synthEnterSound());
+        } catch (Throwable t) {
+            Log.w(TAG, "입장음 재생 실패: " + t.getMessage());
+        }
     }
 
     void playSlidingDoorSound() {
-        playPcm(synthSlidingDoor());
+        try {
+            playPcm(synthSlidingDoor());
+        } catch (Throwable t) {
+            Log.w(TAG, "미닫이문 소리 재생 실패: " + t.getMessage());
+        }
     }
 
     /**
@@ -284,6 +444,8 @@ public class MainActivity extends AppCompatActivity {
             sfxElephantId = soundPool.load(this, R.raw.sfx_elephant, 1);
             sfxHorseId = soundPool.load(this, R.raw.sfx_horse, 1);
             sfxBombId = soundPool.load(this, R.raw.sfx_bomb, 1);
+            // 기물 잡아먹는 순간의 전용 원목 타격음 (1.0.22) — 기존 원목 녹음 2종을 겹쳐 만든 "딱-쾅!"
+            sfxCaptureId = soundPool.load(this, R.raw.sfx_capture, 1);
             // 성우 음성 19종 (장군 · 멍군 · 한 수 쉼 · 이동 불가 · 외통승 · 외통패
             //                  + 시간안내 3종 + 초읽기 10~1초) — TTS 대신 실제 녹음 MP3
             voiceMap.clear();
@@ -301,7 +463,8 @@ public class MainActivity extends AppCompatActivity {
                 loadVoice("cnt" + n, resId);
             }
             Log.i(TAG, "착수음 SoundPool 준비: slide=" + sfxSlideId + " chariot=" + sfxChariotId
-                    + " elephant=" + sfxElephantId + " horse=" + sfxHorseId + " bomb=" + sfxBombId);
+                    + " elephant=" + sfxElephantId + " horse=" + sfxHorseId + " bomb=" + sfxBombId
+                    + " capture=" + sfxCaptureId);
             Log.i(TAG, "성우 음성 SoundPool 준비 " + voiceMap.size() + "종: " + voiceMap);
         } catch (Throwable t) {
             Log.w(TAG, "착수음 SoundPool 초기화 실패: " + t.getMessage());
@@ -373,6 +536,35 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
+     * 기물을 잡아먹는 순간(1.0.22) — 일반 착수음보다 훨씬 크고 단단한 원목 "딱-쾅!".
+     * res/raw/sfx_capture.mp3 (기존 원목 녹음 2종을 겹쳐 만든 전용 소리) 를 기물에 따라 살짝 다른 배속으로 낸다.
+     */
+    void playCaptureSound(String pieceType) {
+        String pt = (pieceType == null || pieceType.trim().isEmpty())
+                ? "R" : pieceType.trim().toUpperCase(Locale.ROOT);
+        float rate;
+        switch (pt) {
+            case "S": // 졸·병 — 잡히는 순간 또렷하게
+            case "G": // 사
+            case "K": // 왕
+                rate = 1.04f;
+                break;
+            case "E": // 상 — 가장 묵직하게
+                rate = 0.90f;
+                break;
+            case "H": // 마
+                rate = 0.95f;
+                break;
+            case "R": // 차
+            case "P": // 포
+            default:
+                rate = 1.0f;
+                break;
+        }
+        playSfx(sfxCaptureId, 3, rate);
+    }
+
+    /**
      * 성우 녹음 음성 재생. kind 는 check(장군) / meong(멍군) / pass(한 수 쉼) / invalid(이동 불가)
      * / win(외통승) / lose(외통패) / time2m·time1m·time30s(시간 안내) / cnt1~cnt10(초읽기).
      * 기기 TTS 대신 res/raw 의 실제 성우 MP3 를 그대로 재생한다.
@@ -393,55 +585,63 @@ public class MainActivity extends AppCompatActivity {
      * 가장 호환성이 높은 미디어 속성 + MODE_STREAM(재생 먼저, 스트리밍 write)으로 낸다.
      */
     private void playPcm(final short[] pcm) {
-        new Thread(() -> {
-            AudioTrack track = null;
-            try {
-                int minBuf = AudioTrack.getMinBufferSize(SAMPLE_RATE,
-                        AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                int bufSize = Math.max((minBuf > 0 ? minBuf : 0) * 2, 8192);
-                track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build())
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(SAMPLE_RATE)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build())
-                        .setBufferSizeInBytes(bufSize)
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build();
-                if (track.getState() != AudioTrack.STATE_INITIALIZED) {
-                    Log.w(TAG, "효과음 AudioTrack 초기화 실패");
-                    track.release();
-                    return;
-                }
-                track.setVolume(1.0f);
-                track.play();
-                int offset = 0;
-                while (offset < pcm.length) {
-                    int written = track.write(pcm, offset, pcm.length - offset);
-                    if (written <= 0) {
-                        Log.w(TAG, "효과음 AudioTrack write 실패: " + written);
-                        break;
+        if (pcm == null || pcm.length == 0) return;
+        try {
+            new Thread(() -> {
+                AudioTrack track = null;
+                try {
+                    int minBuf = AudioTrack.getMinBufferSize(SAMPLE_RATE,
+                            AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                    int bufSize = Math.max((minBuf > 0 ? minBuf : 0) * 2, 8192);
+                    track = new AudioTrack.Builder()
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build())
+                            .setAudioFormat(new AudioFormat.Builder()
+                                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                    .setSampleRate(SAMPLE_RATE)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                    .build())
+                            .setBufferSizeInBytes(bufSize)
+                            .setTransferMode(AudioTrack.MODE_STREAM)
+                            .build();
+                    if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                        Log.w(TAG, "효과음 AudioTrack 초기화 실패");
+                        track.release();
+                        return;
                     }
-                    offset += written;
-                }
-                // 재생이 끝날 때까지 기다렸다가 정리한다.
-                Thread.sleep((long) (1000.0 * pcm.length / SAMPLE_RATE) + 400L);
-            } catch (Exception e) {
-                Log.w(TAG, "효과음 재생 실패: " + e.getMessage());
-            } finally {
-                if (track != null) {
-                    try {
-                        track.stop();
-                    } catch (Exception ignored) {
+                    track.setVolume(1.0f);
+                    track.play();
+                    int offset = 0;
+                    while (offset < pcm.length) {
+                        int written = track.write(pcm, offset, pcm.length - offset);
+                        if (written <= 0) {
+                            Log.w(TAG, "효과음 AudioTrack write 실패: " + written);
+                            break;
+                        }
+                        offset += written;
                     }
-                    track.release();
+                    // 재생이 끝날 때까지 기다렸다가 정리한다.
+                    Thread.sleep((long) (1000.0 * pcm.length / SAMPLE_RATE) + 400L);
+                } catch (Throwable t) {
+                    Log.w(TAG, "효과음 재생 실패: " + t.getMessage());
+                } finally {
+                    if (track != null) {
+                        try {
+                            track.stop();
+                        } catch (Throwable ignored) {
+                        }
+                        try {
+                            track.release();
+                        } catch (Throwable ignored) {
+                        }
+                    }
                 }
-            }
-        }, "JanggiAudio").start();
+            }, "JanggiAudio").start();
+        } catch (Throwable t) {
+            Log.w(TAG, "효과음 스레드 시작 실패: " + t.getMessage());
+        }
     }
 
     /**
@@ -617,25 +817,51 @@ public class MainActivity extends AppCompatActivity {
         /** 앱 입장음. 앱 실행 중 이미 울렸으면 무시된다. */
         @JavascriptInterface
         public void playEnter() {
-            activity.playEnterSoundOnce();
+            try {
+                activity.playEnterSoundOnce();
+            } catch (Throwable t) {
+                Log.w(TAG, "playEnter 예외: " + t.getMessage());
+            }
         }
 
         /** 대국실 입장 미닫이문 소리. 부를 때마다 재생된다. */
         @JavascriptInterface
         public void playSlidingDoor() {
-            activity.playSlidingDoorSound();
+            try {
+                activity.playSlidingDoorSound();
+            } catch (Throwable t) {
+                Log.w(TAG, "playSlidingDoor 예외: " + t.getMessage());
+            }
         }
 
         /** 기물 착수음. pieceType 은 S 졸·병 / G 사 / K 왕 / E 상 / H 마 / R 차 / P 포. */
         @JavascriptInterface
         public void playClack(final String pieceType) {
-            activity.playClackSound(pieceType);
+            try {
+                activity.playClackSound(pieceType);
+            } catch (Throwable t) {
+                Log.w(TAG, "playClack 예외: " + t.getMessage());
+            }
+        }
+
+        /** 기물을 잡아먹는 순간의 전용 원목 타격음(1.0.22). pieceType 은 잡아먹으러 이동한 기물 종류(S/G/K/E/H/R/P). */
+        @JavascriptInterface
+        public void playCapture(final String pieceType) {
+            try {
+                activity.playCaptureSound(pieceType);
+            } catch (Throwable t) {
+                Log.w(TAG, "playCapture 예외: " + t.getMessage());
+            }
         }
 
         /** 장군·멍군 손 타격음(묵직한 '쾅!!'). */
         @JavascriptInterface
         public void playBomb() {
-            activity.playBombSound();
+            try {
+                activity.playBombSound();
+            } catch (Throwable t) {
+                Log.w(TAG, "playBomb 예외: " + t.getMessage());
+            }
         }
 
         /**
@@ -644,7 +870,11 @@ public class MainActivity extends AppCompatActivity {
          */
         @JavascriptInterface
         public void playVoice(final String kind) {
-            activity.playVoiceSound(kind);
+            try {
+                activity.playVoiceSound(kind);
+            } catch (Throwable t) {
+                Log.w(TAG, "playVoice 예외: " + t.getMessage());
+            }
         }
     }
 
@@ -654,27 +884,37 @@ public class MainActivity extends AppCompatActivity {
 
     /** 전면 광고 미리 로드. 이미 받아 둔 광고가 있거나 로딩 중이면 아무 것도 하지 않는다. */
     private void loadInterstitial() {
+        if (destroyed || isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
-            if (interstitialAd != null || loadingAd) return;
-            loadingAd = true;
-            InterstitialAd.load(this, INTERSTITIAL_AD_UNIT_ID, new AdRequest.Builder().build(),
-                    new InterstitialAdLoadCallback() {
-                        @Override
-                        public void onAdLoaded(@NonNull InterstitialAd ad) {
-                            loadingAd = false;
-                            interstitialAd = ad;
-                            attachCallback(ad);
-                        }
+            try {
+                if (destroyed || isFinishing() || isDestroyed()) return;
+                if (interstitialAd != null || loadingAd) return;
+                loadingAd = true;
+                InterstitialAd.load(this, INTERSTITIAL_AD_UNIT_ID, new AdRequest.Builder().build(),
+                        new InterstitialAdLoadCallback() {
+                            @Override
+                            public void onAdLoaded(@NonNull InterstitialAd ad) {
+                                loadingAd = false;
+                                if (destroyed || isFinishing() || isDestroyed()) return;
+                                interstitialAd = ad;
+                                attachCallback(ad);
+                            }
 
-                        @Override
-                        public void onAdFailedToLoad(@NonNull LoadAdError adError) {
-                            loadingAd = false;
-                            interstitialAd = null;
-                            Log.w(TAG, "전면 광고 로드 실패: " + adError.getMessage());
-                            // 네트워크가 잠깐 끊긴 경우 등을 위해 조금 뒤 다시 시도한다.
-                            handler.postDelayed(MainActivity.this::loadInterstitial, RETRY_DELAY_MS);
-                        }
-                    });
+                            @Override
+                            public void onAdFailedToLoad(@NonNull LoadAdError adError) {
+                                loadingAd = false;
+                                interstitialAd = null;
+                                Log.w(TAG, "전면 광고 로드 실패: " + adError.getMessage());
+                                // 네트워크가 잠깐 끊긴 경우 등을 위해 조금 뒤 다시 시도한다.
+                                if (!destroyed && !isFinishing() && !isDestroyed()) {
+                                    handler.postDelayed(MainActivity.this::loadInterstitial, RETRY_DELAY_MS);
+                                }
+                            }
+                        });
+            } catch (Throwable t) {
+                loadingAd = false;
+                Log.w(TAG, "전면 광고 로드 예외: " + t.getMessage());
+            }
         });
     }
 
@@ -682,24 +922,31 @@ public class MainActivity extends AppCompatActivity {
         ad.setFullScreenContentCallback(new FullScreenContentCallback() {
             @Override
             public void onAdShowedFullScreenContent() {
+                if (destroyed) return;
                 notifyWeb("onAdShown");
             }
 
             @Override
             public void onAdDismissedFullScreenContent() {
                 interstitialAd = null;
+                if (destroyed) return;
                 resumeWebContent();
                 notifyWeb("onAdClosed");
-                handler.postDelayed(() -> notifyWeb("onAdClosed"), 400);
+                handler.postDelayed(() -> {
+                    if (!destroyed) notifyWeb("onAdClosed");
+                }, 400);
                 loadInterstitial();
             }
 
             @Override
             public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
                 interstitialAd = null;
+                if (destroyed) return;
                 resumeWebContent();
                 notifyWeb("onAdClosed");
-                handler.postDelayed(() -> notifyWeb("onAdClosed"), 400);
+                handler.postDelayed(() -> {
+                    if (!destroyed) notifyWeb("onAdClosed");
+                }, 400);
                 loadInterstitial();
             }
         });
@@ -707,11 +954,12 @@ public class MainActivity extends AppCompatActivity {
 
     /** 광고가 닫힌 뒤 WebView 를 다시 살린다 (일부 기기에서 광고 후 화면이 멈춘 채 남는 문제 방지). */
     private void resumeWebContent() {
-        if (webView == null) return;
+        final WebView wv = webView;
+        if (wv == null || destroyed) return;
         try {
-            webView.onResume();
-            webView.resumeTimers();
-        } catch (Exception ignored) {
+            wv.onResume();
+            wv.resumeTimers();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -725,22 +973,31 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void showInterstitial() {
-            activity.runOnUiThread(() -> {
-                InterstitialAd ad = activity.interstitialAd;
-                if (ad == null) {
-                    // 아직 광고가 준비되지 않았으면 게임이 멈추지 않도록 바로 닫힘 콜백을 주고 다시 로드한다.
-                    activity.notifyWeb("onAdClosed");
-                    activity.loadInterstitial();
-                    return;
-                }
-                try {
-                    ad.show(activity);
-                } catch (Exception e) {
-                    activity.interstitialAd = null;
-                    activity.notifyWeb("onAdClosed");
-                    activity.loadInterstitial();
-                }
-            });
+            try {
+                activity.runOnUiThread(() -> {
+                    try {
+                        if (activity.destroyed || activity.isFinishing() || activity.isDestroyed()) return;
+                        InterstitialAd ad = activity.interstitialAd;
+                        if (ad == null) {
+                            // 아직 광고가 준비되지 않았으면 게임이 멈추지 않도록 바로 닫힘 콜백을 주고 다시 로드한다.
+                            activity.notifyWeb("onAdClosed");
+                            activity.loadInterstitial();
+                            return;
+                        }
+                        try {
+                            ad.show(activity);
+                        } catch (Throwable e) {
+                            activity.interstitialAd = null;
+                            activity.notifyWeb("onAdClosed");
+                            activity.loadInterstitial();
+                        }
+                    } catch (Throwable t) {
+                        Log.w(TAG, "전면 광고 표시 예외: " + t.getMessage());
+                    }
+                });
+            } catch (Throwable t) {
+                Log.w(TAG, "showInterstitial 호출 예외: " + t.getMessage());
+            }
         }
 
         /**
@@ -749,7 +1006,12 @@ public class MainActivity extends AppCompatActivity {
          */
         @JavascriptInterface
         public boolean isLoaded() {
-            return activity.interstitialAd != null;
+            try {
+                return !activity.destroyed && !activity.isFinishing() && !activity.isDestroyed()
+                        && activity.interstitialAd != null;
+            } catch (Throwable t) {
+                return false;
+            }
         }
     }
 
@@ -759,12 +1021,21 @@ public class MainActivity extends AppCompatActivity {
 
     /** 인자 없는 window.<함수명>() 호출. */
     private void notifyWeb(final String functionName) {
-        if (webView == null) return;
-        webView.post(() -> {
-            if (webView == null) return;
-            webView.evaluateJavascript(
-                    "(window." + functionName + " && window." + functionName + "());", null);
-        });
+        final WebView wv = webView;
+        if (wv == null || destroyed) return;
+        try {
+            wv.post(() -> {
+                if (destroyed || webView != wv) return;
+                try {
+                    wv.evaluateJavascript(
+                            "(window." + functionName + " && window." + functionName + "());", null);
+                } catch (Throwable t) {
+                    Log.w(TAG, "JS 콜백 실패(" + functionName + "): " + t.getMessage());
+                }
+            });
+        } catch (Throwable t) {
+            Log.w(TAG, "notifyWeb 예외: " + t.getMessage());
+        }
     }
 
     // ------------------------------------------------------------------
@@ -774,24 +1045,39 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (soundPool != null) soundPool.autoResume();
+        try {
+            if (soundPool != null) soundPool.autoResume();
+        } catch (Throwable t) {
+            Log.w(TAG, "SoundPool autoResume 실패: " + t.getMessage());
+        }
         resumeWebContent();
     }
 
     @Override
     protected void onPause() {
-        if (soundPool != null) soundPool.autoPause();
-        if (webView != null) webView.onPause();
+        try {
+            if (soundPool != null) soundPool.autoPause();
+        } catch (Throwable t) {
+            Log.w(TAG, "SoundPool autoPause 실패: " + t.getMessage());
+        }
+        final WebView wv = webView;
+        if (wv != null) {
+            try {
+                wv.onPause();
+            } catch (Throwable ignored) {
+            }
+        }
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
         handler.removeCallbacksAndMessages(null);
         if (soundPool != null) {
             try {
                 soundPool.release();
-            } catch (Exception ignored) {
+            } catch (Throwable ignored) {
             }
             soundPool = null;
             loadedSfxIds.clear();
@@ -801,24 +1087,33 @@ public class MainActivity extends AppCompatActivity {
             try {
                 tts.stop();
                 tts.shutdown();
-            } catch (Exception ignored) {
+            } catch (Throwable ignored) {
             }
             tts = null;
             ttsReady = false;
         }
-        if (webView != null) {
-            webView.removeJavascriptInterface("AndroidAds");
-            webView.removeJavascriptInterface("AndroidTTS");
-            webView.removeJavascriptInterface("AndroidAudio");
-            webView.destroy();
-            webView = null;
+        final WebView wv = webView;
+        webView = null;
+        if (wv != null) {
+            try {
+                wv.stopLoading();
+            } catch (Throwable ignored) {
+            }
+            try {
+                wv.removeJavascriptInterface("AndroidAds");
+                wv.removeJavascriptInterface("AndroidTTS");
+                wv.removeJavascriptInterface("AndroidAudio");
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (rootContainer != null) rootContainer.removeView(wv);
+            } catch (Throwable ignored) {
+            }
+            try {
+                wv.destroy();
+            } catch (Throwable ignored) {
+            }
         }
         super.onDestroy();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
     }
 }

@@ -1000,6 +1000,24 @@
     ns.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
     ns.start(t);
   }
+  // 기물을 잡아먹는 순간의 전용 원목 타격음 "딱-쾅!" (1.0.22)
+  // 앱에서는 AndroidAudio.playCapture(pieceType) → SoundPool 의 res/raw/sfx_capture.mp3(실제 원목 녹음 2종을 겹쳐 만든 소리)를 낸다.
+  // 일반 착수음(playClack)보다 훨씬 크고 단단해서 "먹었다"는 게 바로 귀에 들어온다.
+  function playCapture(pieceType = 'R') {
+    if (!soundOn) return;
+    const pt = String(pieceType || 'R').toUpperCase();
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.playCapture === 'function') {
+        window.AndroidAudio.playCapture(pt);
+        return;
+      }
+    } catch (_) {}
+    // 브라우저 미리보기용 대체음(앱에서는 AndroidAudio.playCapture 가 먼저 잡힌다): 두 번 찍어 더 묵직하게
+    try {
+      playClack(true, pt);
+      setTimeout(() => { try { playClack(true, pt); } catch (_) {} }, 42);
+    } catch (_) {}
+  }
   let enterSoundPlayed = false;
   function playEnterApp() {
     if (!soundOn) return;
@@ -1269,6 +1287,7 @@
   let leaveCount = 0;
   let wasHiddenInGame = false;
   let stateCounts = {};
+  let gameSeq = 0;   // initBoard 마다 증가 — 이전 판의 AI 타이머를 무효화한다(1.0.22)
 
   function setupRowTypes(code) {
     if (code === 'msms') return ['H', 'E', 'H', 'E'];
@@ -1323,6 +1342,7 @@
     leaveCount = 0;
     wasHiddenInGame = false;
     stateCounts = {};
+    gameSeq++;
     stateCounts[boardKey(board, CHO)] = 1;
     choStage = 0; hanStage = 0;
     choTime = TIME_STAGES[0]; hanTime = TIME_STAGES[0];
@@ -1928,37 +1948,45 @@
     ns.connect(lp); lp.connect(ng); ng.connect(ctx.destination);
     ns.start(t);
   }
-  function triggerPieceAnim(piece, mv, heavySound, dramatic = false) {
+  function triggerPieceAnim(piece, mv, captured = false, dramatic = false) {
+    if (!piece || !mv) return;
     const fromTop = piece.side !== mySide;
-    // 앞 수 애니메이션이 아직 끝나지 않았으면 그 수의 착수음을 먼저 울리고 넘거간다.
+    const isCapture = !!captured;
+    // 앞 수 애니메이션이 아직 끝나지 않았으면 그 수의 착수음을 먼저 울리고 넘어간다.
     // (anim 은 전역 하나라 연속 착수 시 앞 수 착수음이 덮여 사라지던 문제)
     if (anim && anim.piece) {
-      playClack(!!anim.heavySound, anim.piece.type || 'R');
+      if (anim.captured) playCapture(anim.piece.type || 'R');
+      else playClack(!!anim.dramatic, anim.piece.type || 'R');
       if (anim.dramatic) playBombImpact();
     }
     anim = {
       piece: { ...piece }, fx: mv.fx, fy: mv.fy, tx: mv.tx, ty: mv.ty,
       start: performance.now(), dur: dramatic ? 250 : 190, fromTop, dramatic,
-      heavySound: !!(heavySound || dramatic)
+      captured: isCapture,
+      heavySound: !!(isCapture || dramatic)
     };
     function step() {
       if (!anim && !impact) return;
-      draw();
+      try { draw(); } catch (_) {}
       if (anim && performance.now() - anim.start < anim.dur) {
         requestAnimationFrame(step);
       } else if (anim) {
         const wasDramatic = anim.dramatic;
+        const wasCaptured = !!anim.captured;
         const movedType = anim.piece ? anim.piece.type : 'R';
         anim = null;
-        impact = { gx: mv.tx, gy: mv.ty, start: performance.now(), dur: wasDramatic ? 320 : 220, heavy: heavySound || wasDramatic, dramatic: wasDramatic };
-        playClack(heavySound || wasDramatic, movedType);
-        if (wasDramatic) playBombImpact();
+        impact = { gx: mv.tx, gy: mv.ty, start: performance.now(), dur: wasDramatic ? 320 : (wasCaptured ? 260 : 220), heavy: wasCaptured || wasDramatic, dramatic: wasDramatic, capture: wasCaptured };
+        try {
+          if (wasCaptured) playCapture(movedType);
+          else playClack(wasDramatic, movedType);
+          if (wasDramatic) playBombImpact();
+        } catch (_) {}
         requestAnimationFrame(step);
       } else if (impact && performance.now() - impact.start < impact.dur) {
         requestAnimationFrame(step);
       } else {
         impact = null;
-        draw();
+        try { draw(); } catch (_) {}
       }
     }
     requestAnimationFrame(step);
@@ -1966,6 +1994,12 @@
 
   // --- 착수 실행 ---
   function applyMove(mv, isAI = false) {
+    if (!mv || !board[mv.fy] || !board[mv.fy][mv.fx]) {
+      // 판이 어긋난 상태에서도 예외로 턴이 멈추지 않게 한다.
+      selected = null; legalMoves = []; hintMove = null;
+      try { updateUI(); draw(); } catch (_) {}
+      return;
+    }
     const moving = board[mv.fy][mv.fx];
     const target = board[mv.ty][mv.tx];
     const wasInCheck = isInCheck(board, turn);
@@ -1986,7 +2020,7 @@
     const nextTurn = turn === CHO ? HAN : CHO;
     const willCheck = isInCheck(board, nextTurn);
     const isMeonggun = wasInCheck && !isInCheck(board, turn);
-    triggerPieceAnim(moving, mv, !!target, willCheck || isMeonggun);
+    try { triggerPieceAnim(moving, mv, !!target, willCheck || isMeonggun); } catch (_) {}
 
     lastMove = { ...mv };
     selected = null;
@@ -2013,6 +2047,7 @@
     const repCnt = stateCounts[bk];
     updateUI();
     draw();
+    saveActiveGame();   // 렌더러가 갑자기 죽어 화면이 다시 뜨더라도 이 수까지 복구되게 매 수 저장(1.0.22)
 
     const oppMoves = getAllLegalMoves(board, turn);
     const inCheck = isInCheck(board, turn);
@@ -2380,13 +2415,26 @@
 
   function triggerAI() {
     aiBusy = true;
+    const mySeq = gameSeq;
     updateUI();
     const thinkMs = 550 + Math.floor(Math.random() * 650);
     setTimeout(() => {
-      const copy = cloneBoard(board);
-      const mv = pickBestMove(copy, HAN, aiDepth);
+      // 판이 새로 시작됐으면(초기화 전에 예약된 타이머) 이전 판에 수를 두지 않는다.
+      if (mySeq !== gameSeq || gameOver) return;
+      let mv = null;
+      try {
+        const copy = cloneBoard(board);
+        mv = pickBestMove(copy, HAN, aiDepth);
+      } catch (_) { mv = null; }
       aiBusy = false;
-      if (mv && !gameOver) applyMove(mv, true);
+      if (mv && mySeq === gameSeq && !gameOver) {
+        try { applyMove(mv, true); } catch (_) {
+          gameOver = false; aiBusy = false;
+          try { updateUI(); draw(); } catch (_) {}
+        }
+      } else {
+        try { updateUI(); } catch (_) {}
+      }
     }, thinkMs);
   }
 
@@ -2960,6 +3008,7 @@
     turn = turn === CHO ? HAN : CHO;
     updateUI();
     draw();
+    saveActiveGame();
     if (opponentType === 'human' && roomId) {
       rpc('janggi_sync_move', {
         p_room_id: roomId, p_player_id: getPlayerId(),
@@ -3777,54 +3826,58 @@
     if (roomPollId) clearInterval(roomPollId);
     roomPollId = setInterval(async () => {
       if (gameOver || opponentType !== 'human' || !roomId) return;
-      const r = await rpc('janggi_poll_room', { p_room_id: roomId, p_player_id: getPlayerId() });
-      if (!r) return;
-      if (r.status === 'finished') {
-        gameOver = true;
-        clearInterval(roomPollId); roomPollId = null;
-        if (timerId) { clearInterval(timerId); timerId = null; }
-        playAlert(r.winner === mySide ? 'win' : 'lose');
-        showEnd(r.winner === CHO ? '초(楚) 승리!' : '한(漢) 승리!', r.end_reason || '대국이 종료되었습니다.');
-        updateUI();
-        return;
-      }
-      if (Array.isArray(r.chat_log) && r.chat_log.length > chatMessages.length) {
-        const prevLen = chatMessages.length;
-        chatMessages = r.chat_log.map(m => ({ sender: m.sender, text: m.text, isMe: m.sender === myName }));
-        renderChatLog();
-        const newest = chatMessages[chatMessages.length - 1];
-        if (chatMessages.length > prevLen && newest && !newest.isMe) {
-          showBanner(`💬 ${newest.sender}: ${newest.text.slice(0, 18)}`);
-        }
-      }
-      if (r.move_count > moveCount && r.board_json) {
-        const prevBoard = board;
-        board = r.board_json;
-        turn = r.turn;
-        moveCount = r.move_count;
-        lastMove = r.last_move;
-        computeCaptured(board);
-        if (lastMove && board[lastMove.ty] && board[lastMove.ty][lastMove.tx]) {
-          const captured = !!(prevBoard[lastMove.ty] && prevBoard[lastMove.ty][lastMove.tx]);
-          triggerPieceAnim(board[lastMove.ty][lastMove.tx], lastMove, captured);
-        } else {
-          const mt = (lastMove && board[lastMove.ty] && board[lastMove.ty][lastMove.tx]) ? board[lastMove.ty][lastMove.tx].type : 'R';
-          playClack(false, mt);
-        }
-        const oppMoves = getAllLegalMoves(board, turn);
-        const inCheck = isInCheck(board, turn);
-        if (oppMoves.length === 0) {
+      try {
+        const r = await rpc('janggi_poll_room', { p_room_id: roomId, p_player_id: getPlayerId() });
+        if (!r) return;
+        if (r.status === 'finished') {
           gameOver = true;
-          const winSide = turn === CHO ? HAN : CHO;
-          playAlert(winSide === mySide ? 'win' : 'lose');
-          showEnd(turn === CHO ? '한(漢) 승리!' : '초(楚) 승리!', inCheck ? '외통수로 대국이 끝났습니다.' : '상대가 둘 수 있는 수가 없습니다.');
-        } else if (inCheck) {
-          showBanner('장군!');
-          playAlert('check');
+          clearInterval(roomPollId); roomPollId = null;
+          if (timerId) { clearInterval(timerId); timerId = null; }
+          playAlert(r.winner === mySide ? 'win' : 'lose');
+          showEnd(r.winner === CHO ? '초(楚) 승리!' : '한(漢) 승리!', r.end_reason || '대국이 종료되었습니다.');
+          updateUI();
+          return;
         }
-        updateUI();
-        draw();
-      }
+        if (Array.isArray(r.chat_log) && r.chat_log.length > chatMessages.length) {
+          const prevLen = chatMessages.length;
+          chatMessages = r.chat_log.map(m => ({ sender: m.sender, text: m.text, isMe: m.sender === myName }));
+          renderChatLog();
+          const newest = chatMessages[chatMessages.length - 1];
+          if (chatMessages.length > prevLen && newest && !newest.isMe) {
+            showBanner(`💬 ${newest.sender}: ${newest.text.slice(0, 18)}`);
+          }
+        }
+        if (r.move_count > moveCount && Array.isArray(r.board_json) && r.board_json.length === ROWS) {
+          const prevBoard = board;
+          board = r.board_json;
+          turn = (r.turn === HAN) ? HAN : CHO;
+          moveCount = Number(r.move_count) || moveCount;
+          lastMove = (r.last_move && typeof r.last_move === 'object') ? r.last_move : lastMove;
+          computeCaptured(board);
+          if (lastMove && board[lastMove.ty] && board[lastMove.ty][lastMove.tx]) {
+            const captured = !!(prevBoard[lastMove.ty] && prevBoard[lastMove.ty][lastMove.tx]);
+            // 상대가 기물을 먹은 수면 전용 '기물 먹음' 원목 타격음이 울린다(1.0.22).
+            triggerPieceAnim(board[lastMove.ty][lastMove.tx], lastMove, captured);
+          } else {
+            const mt = (lastMove && board[lastMove.ty] && board[lastMove.ty][lastMove.tx]) ? board[lastMove.ty][lastMove.tx].type : 'R';
+            playClack(false, mt);
+          }
+          const oppMoves = getAllLegalMoves(board, turn);
+          const inCheck = isInCheck(board, turn);
+          if (oppMoves.length === 0) {
+            gameOver = true;
+            const winSide = turn === CHO ? HAN : CHO;
+            playAlert(winSide === mySide ? 'win' : 'lose');
+            showEnd(turn === CHO ? '한(漢) 승리!' : '초(楚) 승리!', inCheck ? '외통수로 대국이 끝났습니다.' : '상대가 둘 수 있는 수가 없습니다.');
+          } else if (inCheck) {
+            showBanner('장군!');
+            playAlert('check');
+          }
+          updateUI();
+          draw();
+          saveActiveGame();
+        }
+      } catch (_) { /* 폴링 중 예외가 나도 다음 초에 다시 시도한다 */ }
     }, 1000);
   }
 
@@ -4206,6 +4259,43 @@
       }
     });
   }
+
+  // 안드로이드 뒤로가기(버튼·가장자리 스와이프) — 1.0.22
+  // 네이티브(MainActivity.handleBackPressed)가 이 함수를 부른다. true 를 돌려주면 그 뒤로가기를 JS 가 소비한 것이다.
+  // 대국 중에는 절대 앱이 꺼지지 않게 여기서 막는다.
+  window.__jchkBack = function () {
+    try {
+      // 1) 열려 있는 모달이 있으면 위에 것부터 하나 닫는다.
+      const modalIds = ['blockConfirmModal', 'resignModal', 'endModal', 'blockModal', 'profileModal', 'rankModal', 'shopModal', 'chatModal', 'eventModal', 'clanModal', 'giboModal', 'matchModal'];
+      for (const id of modalIds) {
+        const el = document.getElementById(id);
+        if (el && el.classList && el.classList.contains('open')) {
+          el.classList.remove('open');
+          if (id === 'matchModal') { try { document.getElementById('cancelMatchBtn').onclick(); } catch (_) {} }
+          return true;
+        }
+      }
+      // 2) 관전 중이면 관전을 끝내고 로비로.
+      if (isSpectating) {
+        stopSpectate();
+        document.getElementById('lobbyView').classList.add('open');
+        updateUI();
+        return true;
+      }
+      const inLobby = document.getElementById('lobbyView').classList.contains('open');
+      // 3) 대국 중 — 앱을 끄지 않고 안내만 한다(기권 버튼을 쓰도록).
+      if (!inLobby && !gameOver) {
+        showBanner('대국 중에는 뒤로가기로 나갈 수 없어요 · 나가려면 기권을 눌러 주세요', 2200);
+        return true;
+      }
+      // 4) 대국이 끝난 판이면 로비로 돌아간다.
+      if (!inLobby && gameOver) {
+        document.getElementById('lobbyView').classList.add('open');
+        return true;
+      }
+      return false;
+    } catch (_) { return false; }
+  };
 
   async function tryRestoreActiveGame() {
     let saved = null;
