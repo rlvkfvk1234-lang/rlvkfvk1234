@@ -39,6 +39,18 @@ tasks.matching { it.name == "bundleRelease" }.configureEach {
     dependsOn("lintRelease")
 }
 
+// CI 로그에서 lint 경고까지 확인할 수 있게 텍스트 리포트를 출력한다.
+tasks.matching { it.name == "lintRelease" }.configureEach {
+    doLast {
+        val report = layout.buildDirectory.file("reports/lint-results-release.txt").get().asFile
+        if (report.exists()) {
+            println("===== LINT REPORT =====")
+            println(report.readText())
+            println("===== END LINT REPORT =====")
+        }
+    }
+}
+
 dependencies {
     // kotlin-stdlib 버전 정렬: appcompat 과 광고 SDK 가 끌어오는 kotlin-stdlib 버전 차이를 맞춘다.
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.9.24"))
