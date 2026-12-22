@@ -32,9 +32,10 @@ class TorchController(
         context.applicationContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val handler = Handler(Looper.getMainLooper())
 
-    val cameraId: String?
-    val hasFlash: Boolean
-    val maxStrength: Int
+    private val flashInfo: Pair<String, Int>? = findFlashCamera()
+    val cameraId: String? = flashInfo?.first
+    val hasFlash: Boolean = cameraId != null
+    val maxStrength: Int = (flashInfo?.second ?: 1).coerceAtLeast(1)
 
     var isActive: Boolean = false
         private set
@@ -42,7 +43,7 @@ class TorchController(
         private set
 
     /** 현재 밝기 단계(1..maxStrength). 기본값은 최대. */
-    var strengthLevel: Int = 1
+    var strengthLevel: Int = maxStrength
         private set
 
     private var hardwareOn = false
@@ -83,12 +84,6 @@ class TorchController(
     }
 
     init {
-        val info = findFlashCamera()
-        cameraId = info?.first
-        hasFlash = cameraId != null
-        maxStrength = (info?.second ?: 1).coerceAtLeast(1)
-        // 밝기는 기본 최대
-        strengthLevel = maxStrength
         if (hasFlash) {
             try {
                 cameraManager.registerTorchCallback(torchCallback, handler)
