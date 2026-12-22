@@ -3,13 +3,12 @@
     <string name="app_name">딱켜짐 후레쉬</string>
 
     <!-- ============================================================
-         AdMob 광고 ID (지금은 Google 공식 테스트 ID)
-         실제 광고 ID로 바꿀 때: 아래 두 줄만 교체하면 됩니다.
+         AdMob 실제 광고 ID (2026-12-22 실제 ID로 교체, 1.0.1 / versionCode 2)
          - admob_app_id          : AdMob 앱 ID   (형식 ca-app-pub-XXXX~YYYY)
          - admob_interstitial_id : 전면 광고 ID  (형식 ca-app-pub-XXXX/ZZZZ)
          ============================================================ -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_interstitial_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-8350312636758479~7570529796</string>
+    <string name="admob_interstitial_id" translatable="false">ca-app-pub-8350312636758479/4500504166</string>
 
     <!-- 메인 화면 -->
     <string name="header_subtitle">카메라 플래시</string>

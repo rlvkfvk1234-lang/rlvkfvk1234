@@ -1,10 +1,10 @@
-# 딱켜짐 후레쉬 — Android (1.0.0)
+# 딱켜짐 후레쉬 — Android (1.0.1)
 
 `flashlight-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
 
 - **앱 이름**: 딱켜짐 후레쉬
 - **패키지**: `com.kimwansu.flashlightapp`
-- **버전**: versionCode `1` / versionName `1.0.0`
+- **버전**: versionCode `2` / versionName `1.0.1`
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
 - **광고 전용(AdMob)** — Billing 라이브러리 없음, `BILLING` 권한 없음
 - **광고 타이밍**: 사용자 요구 `"후레쉬는 들어갈때 광고뜨는거로"`
@@ -39,16 +39,16 @@
   - 다른 앱이 카메라 사용 중(`CameraAccessException.CAMERA_IN_USE` / `MAX_CAMERAS_IN_USE` / `onTorchModeUnavailable`): "다른 앱이 카메라를 사용 중이라 플래시를 켤 수 없어요. 잠시 후 다시 시도해 주세요."
   - 카메라 비활성/차단/기타 오류도 각각 한국어 문구로 표시.
 
-## AdMob 광고 ID (지금은 Google 공식 테스트 ID)
+## AdMob 광고 ID (실제 ID, 1.0.1부터 적용)
 
 `app/src/main/res/values/strings.xml` 상단에 있습니다.
 
 ```xml
-<string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-<string name="admob_interstitial_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+<string name="admob_app_id" translatable="false">ca-app-pub-8350312636758479~7570529796</string>
+<string name="admob_interstitial_id" translatable="false">ca-app-pub-8350312636758479/4500504166</string>
 ```
 
-실제 광고 ID로 바꿀 때는 **이 두 줄만** 새 AdMob 앱 ID(`ca-app-pub-…~…`)와 전면 광고 단위 ID(`ca-app-pub-…/…`)로 바꾸면 됩니다.
+실제 AdMob 앱 ID(`ca-app-pub-…~…`)와 전면 광고 단위 ID(`ca-app-pub-…/…`)입니다.
 매니페스트의 `com.google.android.gms.ads.APPLICATION_ID` 메타데이터도 `@string/admob_app_id` 를 그대로 참조합니다.
 
 ## 빌드
