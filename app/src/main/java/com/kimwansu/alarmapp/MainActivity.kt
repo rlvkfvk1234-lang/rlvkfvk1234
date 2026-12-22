@@ -109,7 +109,7 @@ class MainActivity : AppCompatActivity() {
         listHolder.setPadding(dp(20), dp(8), dp(20), dp(96))
         scroll.addView(
             listHolder,
-            ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT)
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
         )
         content.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         listContainer = listHolder

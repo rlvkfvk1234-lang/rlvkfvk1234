@@ -43,3 +43,9 @@ dependencies {
     // Google AdMob 전면 광고 SDK (지금은 테스트 ID로 동작)
     implementation("com.google.android.gms:play-services-ads:23.6.0")
 }
+
+// 릴리스 번들 빌드 시 lintRelease 도 함께 실행한다.
+// (CI 워크플로가 `gradle bundleRelease assembleDebug` 를 돌려도 린트 오류가 있으면 빌드가 멈춘다)
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    dependsOn("lintRelease")
+}
