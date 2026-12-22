@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">딱깨움 알람</string>
+
+    <!-- AdMob: 지금은 Google 공식 테스트 ID.
+         실제 광고 ID로 바꿀 때 아래 두 줄만 교체하면 된다. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_interstitial_id">ca-app-pub-3940256099942544/1033173712</string>
+</resources>
