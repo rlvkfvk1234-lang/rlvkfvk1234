@@ -1,10 +1,10 @@
-# 딱깨움 알람 — Android (1.0.0)
+# 딱깨움 알람 — Android (1.0.1)
 
 `alarm-android` 브랜치 루트의 Kotlin/Gradle 네이티브 알람 앱입니다. (`main`의 돌성구, `janggi-android`의 장기 노(로)가다와 분리)
 
 - **앱 이름**: 딱깨움 알람
 - **패키지**: `com.kimwansu.alarmapp`
-- **버전**: versionCode `1` / versionName `1.0.0`
+- **버전**: versionCode `2` / versionName `1.0.1`
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Android 16 요구 충족)
 - **광고 전용**: Google AdMob 전면 광고만 사용. **인앱결제(Billing) 라이브러리·`com.android.vending.BILLING` 권한 없음.**
 - **UI**: 밝은 크림 배경(#FFFBF2) + 코랄 포인트(#FF5A3C)의 밝고 또렷한 한국어 화면.
@@ -19,13 +19,13 @@
 3. **스누즈(`N분 뒤 다시 울림`)에서는 광고를 보여 주지 않습니다.** 앱을 여는 것만으로도 광고가 나오지 않습니다.
 4. 광고를 닫은 뒤가 아니라 "끄는 순간" 소리가 멈추므로 광고 중에 알람이 계속 울리는 일이 없습니다.
 
-### AdMob ID (지금은 Google 공식 테스트 ID)
+### AdMob ID (실제 광고 ID, 1.0.1부터 적용)
 
-`app/src/main/res/values/strings.xml` 의 두 줄만 바꾸면 실제 ID로 교체됩니다.
+`app/src/main/res/values/strings.xml` 의 두 줄을 실제 ID로 교체했습니다.
 
 ```xml
-<string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>          <!-- 테스트 앱 ID -->
-<string name="admob_interstitial_id">ca-app-pub-3940256099942544/1033173712</string> <!-- 테스트 전면 광고 단위 -->
+<string name="admob_app_id">ca-app-pub-8350312636758479~7953673177</string>
+<string name="admob_interstitial_id">ca-app-pub-8350312636758479/8056605796</string>
 ```
 
 매니페스트의 `com.google.android.gms.ads.APPLICATION_ID` 메타데이터는 `@string/admob_app_id` 를 참조합니다.
