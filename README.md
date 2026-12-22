@@ -59,14 +59,16 @@
 
 ## 빌드 (GitHub Actions)
 
-`alarm-android` 브랜치에 푸시하면 `.github/workflows/main.yml` (`Build Alarm AAB`) 이 자동 실행됩니다.
-(수동: `gh workflow run main.yml -R rlvkfvk1234-lang/rlvkfvk1234 --ref alarm-android`)
+브랜치의 `.github/workflows/main.yml` 은 main 의 `Build AAB` 워크플로와 같은 내용(`gradle bundleRelease assembleDebug`, artifact `dolseonggu-build`)입니다. `push` 트리거는 main 전용이라 `alarm-android` 는 수동 실행합니다.
 
 ```
-gradle bundleRelease assembleDebug assembleRelease lintRelease
+gh workflow run main.yml -R rlvkfvk1234-lang/rlvkfvk1234 --ref alarm-android
 ```
 
-CI 산출물은 unsigned AAB · debug APK · release unsigned APK 이고, 업로드 키 서명은 로컬에서 합니다.
+`app/build.gradle.kts` 에서 `bundleRelease` 가 `lintRelease` 에 의존하도록 해 두어, CI 빌드가 린트까지 돌리고 오류가 있으면 멈춥니다. 로그 끝에 `LINT_SUMMARY errors=… warnings=…` 와 상위 `LINT_ISSUE …` 가 찍힙니다.
+로컬: `gradle bundleRelease assembleDebug lintRelease`
+
+CI 산출물은 unsigned AAB · debug APK 이고, 업로드 키 서명은 로컬에서 합니다.
 
 ## 서명
 
@@ -79,7 +81,7 @@ CI 산출물은 unsigned AAB · debug APK · release unsigned APK 이고, 업로
 
 ```
 alarm-android/
-├── .github/workflows/main.yml      # Build Alarm AAB (CI 빌드 + lintRelease)
+├── .github/workflows/main.yml      # Build AAB (main 과 동일 — workflow_dispatch --ref alarm-android)
 ├── README.md
 ├── ALARM_PRIVACY.md                # 광고(AdMob) 포함 개인정보처리방침 초안
 ├── settings.gradle.kts · build.gradle.kts · gradle.properties
