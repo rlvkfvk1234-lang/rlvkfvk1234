@@ -1,3 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">돌성구</string>
+    <string name="app_name">딱켜짐 후레쉬</string>
+
+    <!-- ============================================================
+         AdMob 광고 ID (지금은 Google 공식 테스트 ID)
+         실제 광고 ID로 바꿀 때: 아래 두 줄만 교체하면 됩니다.
+         - admob_app_id          : AdMob 앱 ID   (형식 ca-app-pub-XXXX~YYYY)
+         - admob_interstitial_id : 전면 광고 ID  (형식 ca-app-pub-XXXX/ZZZZ)
+         ============================================================ -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_interstitial_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+
+    <!-- 메인 화면 -->
+    <string name="header_subtitle">카메라 플래시</string>
+    <string name="status_off">꺼짐</string>
+    <string name="status_on">켜짐</string>
+    <string name="status_blinking">깜빡임</string>
+    <string name="sub_off">버튼을 눌러 플래시를 켜세요</string>
+    <string name="sub_on">최대 밝기로 켜져 있어요</string>
+    <string name="sub_on_brightness">밝기 %1$d / %2$d</string>
+    <string name="sub_on_max">최대 밝기 (%1$d / %2$d)</string>
+    <string name="sub_blink_slow">느리게 깜빡이고 있어요</string>
+    <string name="sub_blink_normal">보통 속도로 깜빡이고 있어요</string>
+    <string name="sub_blink_fast">빠르게 깜빡이고 있어요</string>
+    <string name="sub_blink_sos">SOS 구조 신호를 보내고 있어요</string>
+
+    <!-- 밝기 -->
+    <string name="brightness_title">밝기</string>
+    <string name="brightness_value_format">%1$d / %2$d</string>
+    <string name="brightness_value_max">최대 (%1$d / %2$d)</string>
+    <string name="brightness_unsupported_short">지원 안 함</string>
+    <string name="brightness_unsupported_note">이 기기는 플래시 밝기 조절을 지원하지 않아요.</string>
+
+    <!-- 깜빡임 -->
+    <string name="blink_title">깜빡임</string>
+    <string name="blink_off">끔</string>
+    <string name="blink_slow">느리게</string>
+    <string name="blink_normal">보통</string>
+    <string name="blink_fast">빠르게</string>
+    <string name="blink_sos">SOS</string>
+    <string name="blink_hint">SOS는 구조 신호(··· ——— ···)를 보냅니다.</string>
+
+    <!-- 화면 조명 -->
+    <string name="screen_light_title">화면 조명</string>
+    <string name="screen_light_subtitle">플래시 대신 화면을 최대 밝기로 비춰요</string>
+    <string name="screen_light_hint">화면을 탭하면 버튼이 사라져요</string>
+    <string name="screen_light_white">하얀 불빛</string>
+    <string name="screen_light_warm">따뜻한 불빛</string>
+    <string name="screen_light_close">종료</string>
+
+    <!-- 스플래시 -->
+    <string name="splash_tagline">손안의 플래시</string>
+    <string name="splash_loading">불을 준비하고 있어요</string>
+
+    <!-- 안내 문구 -->
+    <string name="footer_ad_note">광고를 보고 무료로 이용할 수 있어요</string>
+    <string name="power_button_desc">플래시 켜기/끄기</string>
+    <string name="icon_desc">플래시 아이콘</string>
+    <string name="chevron_desc">화면 조명 열기</string>
+
+    <!-- 오류/상태 메시지 -->
+    <string name="msg_no_flash">이 기기에는 카메라 플래시가 없어요. 아래 화면 조명을 사용해 보세요.</string>
+    <string name="msg_camera_busy">다른 앱이 카메라를 사용 중이라 플래시를 켤 수 없어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="msg_camera_disabled">카메라 기능이 꺼져 있어 플래시를 켤 수 없어요.</string>
+    <string name="msg_camera_blocked">카메라 접근이 차단되어 있어 플래시를 켤 수 없어요.</string>
+    <string name="msg_torch_generic_error">플래시를 제어할 수 없어요. 잠시 후 다시 시도해 주세요.</string>
 </resources>

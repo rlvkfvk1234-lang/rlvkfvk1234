@@ -1,0 +1,101 @@
+# 딱켜짐 후레쉬 — Android (1.0.0)
+
+`flashlight-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
+
+- **앱 이름**: 딱켜짐 후레쉬
+- **패키지**: `com.kimwansu.flashlightapp`
+- **버전**: versionCode `1` / versionName `1.0.0`
+- **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
+- **광고 전용(AdMob)** — Billing 라이브러리 없음, `BILLING` 권한 없음
+- **광고 타이밍**: 사용자 요구 `"후레쉬는 들어갈때 광고뜨는거로"`
+  - 앱을 **새로 시작할 때**(콜드 스타트) 스플래시(최대 2.5초) 뒤 AdMob **전면 광고(InterstitialAd)** 를 띄운다.
+  - 광고가 닫히거나 / 2.5초가 지나거나 / 오프라인·로드 실패면 **바로 플래시 화면**을 보여 준다(로딩 화면에 갇히지 않음).
+  - 백그라운드에 갔다가 **30초 이상** 지난 뒤 돌아올 때만 다시 진입 광고를 시도한다(짧은 전환에는 광고 없음 → 방해광고 정책 대응).
+  - 화면 조명 화면에서 돌아오는 것은 앱 재진입으로 치지 않는다.
+
+## 기능
+
+- **전원 버튼**: 큰 중앙 원형 버튼(`PowerButtonView`, 직접 그린 커스텀 뷰) — 누르면 즉시 `CameraManager` 로 플래시를 켜고 끈다.
+  - 꺼짐: 짙은 네이비 원판 + 흰 전원 아이콘(고대비), 켜짐: 따뜻한 앰버 원판 + 밝은 노란 빛무리 + 화면 전체가 따뜻하게 번지는 `onTint`.
+- **밝기(최대 기본값)**: Android 13(API 33)+ 에서 `FLASH_INFO_STRENGTH_MAXIMUM_LEVEL` 을 읽어 최대 단계(`maxLevel`)를 확인하고,
+  - **기본 밝기는 항상 최대(`maxLevel`)** — 전원 ON 시 `turnOnTorchWithStrengthLevel(cameraId, maxLevel)` 로 켠다. 슬라이더도 기본 100%(최대).
+  - 슬라이더로 1..`maxLevel` 조절(켜진 상태에서도 즉시 반영), 마지막 밝기는 `SharedPreferences` 에 저장.
+  - 기기가 밝기 조절을 지원하지 않으면(API < 33 또는 최대 단계 1) 슬라이더를 숨기고 "이 기기는 플래시 밝기 조절을 지원하지 않아요." 안내 후 `setTorchMode` 로 켠다.
+  - `turnOnTorchWithStrengthLevel` 이 `IllegalArgumentException` 을 던지는 기기에서는 `setTorchMode` 로 자동 폴백.
+- **깜빡임 모드**: 끔 / 느리게(500ms) / 보통(260ms) / 빠르게(120ms) / SOS 모스부호(··· ——— ···).
+  - 켜져 있을 때 깜빡임 모드를 고르면 즉시 그 패턴으로 깜빡이고, "끔"을 고르면 깜빡임을 멈추고 계속 켜 둔다.
+  - 전원 OFF 또는 앱이 백그라운드로 가거나(`onStop`) 액티비티가 파괴될 때(`onDestroy`) 깜빡임을 반드시 멈춘다(멈춘 플래시·핸들러 누수 없음).
+- **화면 조명**: 플래시가 없거나 침대 옆 은은한 조명이 필요할 때.
+  - 창 밝기를 **100% (`screenBrightness = 1.0f`)** 로 올리고 화면 전체를 **순백색(`#FFFFFF`)** 또는 **밝은 따뜻한 흰색(`#FFF4DC`)** 으로 채운다(기본 순백색, 버튼으로 토글).
+  - 시스템 밝기 설정은 건드리지 않으며, 화면을 나가면 창 밝기·`FLAG_KEEP_SCREEN_ON` 을 원래 값으로 되돌린다.
+  - 화면을 탭하면 하단 조절 버튼(하얀 불빛 / 따뜻한 불빛 / 종료)이 나타나고 4초 뒤 자동으로 숨는다. 뒤로 가기로도 종료.
+- **권한 최소화**:
+  - `INTERNET`, `ACCESS_NETWORK_STATE`, `com.google.android.gms.permission.AD_ID` 만 선언.
+  - **`CAMERA` 권한 없음** — `CameraManager.setTorchMode` / `turnOnTorchWithStrengthLevel` 은 Android 6(API 23)+ 에서 `CAMERA` 권한 없이 동작한다. 따라서 권한 팝업이 뜨지 않는다.
+  - **`BILLING` 권한·결제 라이브러리 없음**.
+  - 플래시 없는 기기에서도 설치되도록 `android.hardware.camera.flash` / `android.hardware.camera` 를 `required="false"` 로 선언.
+- **오류 처리(한국어 안내)**:
+  - 플래시 없는 기기: "이 기기에는 카메라 플래시가 없어요. 아래 화면 조명을 사용해 보세요."
+  - 다른 앱이 카메라 사용 중(`CameraAccessException.CAMERA_IN_USE` / `MAX_CAMERAS_IN_USE` / `onTorchModeUnavailable`): "다른 앱이 카메라를 사용 중이라 플래시를 켤 수 없어요. 잠시 후 다시 시도해 주세요."
+  - 카메라 비활성/차단/기타 오류도 각각 한국어 문구로 표시.
+
+## AdMob 광고 ID (지금은 Google 공식 테스트 ID)
+
+`app/src/main/res/values/strings.xml` 상단에 있습니다.
+
+```xml
+<string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+<string name="admob_interstitial_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+```
+
+실제 광고 ID로 바꿀 때는 **이 두 줄만** 새 AdMob 앱 ID(`ca-app-pub-…~…`)와 전면 광고 단위 ID(`ca-app-pub-…/…`)로 바꾸면 됩니다.
+매니페스트의 `com.google.android.gms.ads.APPLICATION_ID` 메타데이터도 `@string/admob_app_id` 를 그대로 참조합니다.
+
+## 빌드
+
+GitHub Actions `Build AAB` (`.github/workflows/main.yml`, main 브랜치의 워크플로를 `--ref flashlight-android` 로 실행)
+   - `gradle bundleRelease assembleDebug` — `bundleRelease` 가 `lintRelease` 에 의존하도록 `app/build.gradle.kts` 에 연결되어 **lint 오류가 있으면 빌드가 실패**한다.
+   - 아티팩트: `dolseonggu-build` (unsigned `app-release.aab`, `app-debug.apk`)
+
+수동 실행:
+
+```
+gh workflow run main.yml -R rlvkfvk1234-lang/rlvkfvk1234 --ref flashlight-android
+```
+
+(워크플로 파일은 main 브랜치의 것을 그대로 쓴다. 브랜치에 push 해도 자동 실행되지는 않으므로 위 명령으로 수동 실행한다.)
+
+## 서명 (로컬)
+
+업로드 키: `downloads/flashlight-signing/flashlight-upload.jks` (alias `flashlight`, RSA 4096, PKCS12, 만료 2054-05-09)
+비밀번호: 같은 폴더의 `keystore-password.txt`
+
+```
+# 1) AAB 서명
+jarsigner -keystore flashlight-upload.jks -storepass "$(cat keystore-password.txt)" \
+  -digestalg SHA-256 -sigalg SHA256withRSA \
+  -signedjar flashlight-1.0.0-release-signed.aab app-release.aab flashlight
+
+# 2) 서명된 AAB → universal APK
+bundletool build-apks --bundle=flashlight-1.0.0-release-signed.aab --output=flashlight.apks --mode=universal --overwrite
+unzip -o flashlight.apks universal.apk
+
+# 3) universal APK 서명
+apksigner sign --ks flashlight-upload.jks --ks-key-alias flashlight \
+  --ks-pass pass:"$(cat keystore-password.txt)" \
+  --out flashlight-1.0.0-release-signed.apk universal.apk
+
+# 4) 검증
+jarsigner -verify -verbose -certs flashlight-1.0.0-release-signed.aab
+bundletool validate --bundle=flashlight-1.0.0-release-signed.aab
+apksigner verify --verbose --print-certs flashlight-1.0.0-release-signed.apk
+```
+
+## 폰에서 확인할 것
+
+1. 앱을 처음 열면 스플래시 뒤 **테스트 전면 광고**가 뜨고, 닫으면 바로 플래시 화면이 나오는지 (오프라인에서도 2.5초 안에 화면이 나오는지)
+2. 중앙 전원 버튼을 누르면 **최대 밝기**로 즉시 켜지고, 밝기 슬라이더가 `최대 (N / N)` 로 100% 에 있는지
+3. 깜빡임(느리게/보통/빠르게/SOS)과 끔 전환, 전원 OFF, 앱을 백그라운드로 보낼 때 깜빡임이 깔끔히 멈추는지
+4. 화면 조명 진입 시 화면이 최대 밝기 순백색(또는 따뜻한 흰색)으로 바뀌고, 종료 후 원래 밝기로 돌아오는지
+5. 어떤 화면에서도 **권한 팝업이 뜨지 않는지** (카메라 권한 없음)
+6. 앱을 백그라운드에 30초 이상 두었다가 돌아오면 다시 진입 광고가 시도되는지 (30초 이내는 광고 없음)

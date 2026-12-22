@@ -1,0 +1,181 @@
+package com.kimwansu.flashlightapp.widget
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
+
+/**
+ * 큰 중앙 전원 버튼.
+ * 꺼짐: 짙은 네이비 원판 + 흰 전원 아이콘(고대비)
+ * 켜짐: 따뜻한 앰버 원판 + 바깥으로 번지는 밝은 노란 빛무리
+ */
+class PowerButtonView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    private var isOn = false
+    private var glowProgress = 0f
+    private var pressProgress = 0f
+    private var glowAnimator: ValueAnimator? = null
+
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = Color.WHITE
+    }
+    private val arcRect = RectF()
+    private val density = resources.displayMetrics.density
+
+    private val colorOffTop = Color.parseColor("#3C4760")
+    private val colorOffBottom = Color.parseColor("#222A3A")
+    private val colorOnTop = Color.parseColor("#FFE066")
+    private val colorOnBottom = Color.parseColor("#FF9500")
+    private val ringOff = Color.parseColor("#E7E0D0")
+    private val ringOn = Color.parseColor("#FFC233")
+    private val innerRingOff = Color.parseColor("#F2EBD9")
+    private val innerRingOn = Color.parseColor("#FFD98A")
+
+    init {
+        isClickable = true
+        isFocusable = true
+    }
+
+    fun setOn(on: Boolean, animate: Boolean = true) {
+        if (isOn == on && glowAnimator?.isRunning != true) {
+            glowProgress = if (on) 1f else 0f
+            invalidate()
+            return
+        }
+        isOn = on
+        glowAnimator?.cancel()
+        val target = if (on) 1f else 0f
+        if (!animate) {
+            glowProgress = target
+            invalidate()
+            return
+        }
+        glowAnimator = ValueAnimator.ofFloat(glowProgress, target).apply {
+            duration = 260L
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener {
+                glowProgress = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val baseR = minOf(width, height) * 0.5f
+        val discR = baseR * 0.62f * (1f - 0.045f * pressProgress)
+        val g = glowProgress
+
+        // 켜졌을 때 바깥으로 번지는 밝은 빛무리
+        if (g > 0.01f) {
+            val glowR = baseR
+            glowPaint.shader = RadialGradient(
+                cx, cy, glowR,
+                intArrayOf(
+                    Color.argb((170 * g).toInt(), 255, 186, 46),
+                    Color.argb((90 * g).toInt(), 255, 200, 70),
+                    Color.argb(0, 255, 210, 90)
+                ),
+                floatArrayOf(0.30f, 0.66f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, glowR, glowPaint)
+        }
+
+        // 바깥 고리
+        ringPaint.strokeWidth = 5f * density
+        ringPaint.color = blend(ringOff, ringOn, g)
+        canvas.drawCircle(cx, cy, baseR * 0.80f, ringPaint)
+
+        // 안쪽 고리
+        ringPaint.strokeWidth = 1.5f * density
+        ringPaint.color = blend(innerRingOff, innerRingOn, g)
+        canvas.drawCircle(cx, cy, baseR * 0.70f, ringPaint)
+
+        // 원판 그라디언트
+        discPaint.shader = LinearGradient(
+            cx, cy - discR, cx, cy + discR,
+            blend(colorOffTop, colorOnTop, g),
+            blend(colorOffBottom, colorOnBottom, g),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy, discR, discPaint)
+
+        // 전원 아이콘 (위가 열린 원호 + 세로선)
+        iconPaint.strokeWidth = discR * 0.115f
+        val r = discR * 0.40f
+        arcRect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawArc(arcRect, -60f, 300f, false, iconPaint)
+        canvas.drawLine(cx, cy - r * 1.32f, cx, cy - r * 0.18f, iconPaint)
+    }
+
+    private fun blend(c1: Int, c2: Int, t: Float): Int {
+        val tt = t.coerceIn(0f, 1f)
+        val a = (Color.alpha(c1) + (Color.alpha(c2) - Color.alpha(c1)) * tt).toInt()
+        val r = (Color.red(c1) + (Color.red(c2) - Color.red(c1)) * tt).toInt()
+        val gr = (Color.green(c1) + (Color.green(c2) - Color.green(c1)) * tt).toInt()
+        val b = (Color.blue(c1) + (Color.blue(c2) - Color.blue(c1)) * tt).toInt()
+        return Color.argb(a, r, gr, b)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                animatePress(1f)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                animatePress(0f)
+                if (isEnabled && event.x >= 0f && event.x <= width && event.y >= 0f && event.y <= height) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    performClick()
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                animatePress(0f)
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    private fun animatePress(target: Float) {
+        ValueAnimator.ofFloat(pressProgress, target).apply {
+            duration = 90L
+            addUpdateListener {
+                pressProgress = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+}

@@ -1,28 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Google AdMob 광고 요청 -->
+
+    <!-- AdMob 광고 로드용 (광고 전용 앱) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- AdMob 광고 ID -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
+    <!--
+        플래시 제어(CameraManager.setTorchMode / turnOnTorchWithStrengthLevel)는
+        Android 6(API 23)+ 에서 CAMERA 권한이 필요 없다. 그래서 CAMERA 권한을 선언하지 않는다.
+        (CAMERA 권한 팝업 없음)
+        플래시가 없는 기기에서도 설치할 수 있도록 카메라 기능을 필수로 두지 않는다.
+    -->
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
-        android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Flashlight">
+
         <!-- AdMob 앱 ID (없으면 SDK 초기화 시 앱이 비정상 종료됨) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-8350312636758479~6208349848" />
+            android:value="@string/admob_app_id" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize">
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ScreenLightActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Flashlight.ScreenLight" />
     </application>
 </manifest>

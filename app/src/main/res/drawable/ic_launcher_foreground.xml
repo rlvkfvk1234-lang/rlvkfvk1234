@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- light rays -->
+    <path
+        android:pathData="M54,23 L54,33"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M42.5,27 L46.5,35.5"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M65.5,27 L61.5,35.5"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- flashlight head -->
+    <path
+        android:fillColor="#FF1E2A3B"
+        android:strokeWidth="3"
+        android:strokeColor="#FF1E2A3B"
+        android:strokeLineJoin="round"
+        android:pathData="M37,37 L71,37 L63,51 L45,51 Z" />
+    <!-- lens -->
+    <path
+        android:fillColor="#FFFFF4CC"
+        android:pathData="M43,39.5 L65,39.5 L63.2,44.5 L44.8,44.5 Z" />
+    <!-- body -->
+    <path
+        android:fillColor="#FF1E2A3B"
+        android:pathData="M48,51 h12 a4,4 0 0 1 4,4 v21 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-21 a4,4 0 0 1 4,-4 z" />
+    <!-- grip lines -->
+    <path
+        android:pathData="M48.5,73 L59.5,73"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FF42536B"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M48.5,77 L59.5,77"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FF42536B"
+        android:strokeLineCap="round" />
+    <!-- switch -->
+    <path
+        android:fillColor="#FFFFC233"
+        android:pathData="M49,58 h10 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-10 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+</vector>

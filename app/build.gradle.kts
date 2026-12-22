@@ -1,17 +1,18 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 android {
-    namespace = "com.kimwansu.dolseonggu"
+    namespace = "com.kimwansu.flashlightapp"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.kimwansu.dolseonggu"
+        applicationId = "com.kimwansu.flashlightapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     buildTypes {
@@ -23,14 +24,25 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+    }
+}
+
+// CI 가 `gradle bundleRelease assembleDebug` 를 실행할 때도 lintRelease 가 먼저 돌아
+// lint 오류가 있으면 빌드가 실패하도록 연결한다.
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    dependsOn("lintRelease")
 }
 
 dependencies {
-    // kotlin-stdlib 버전 정렬: appcompat 1.7.0 은 kotlin-stdlib 1.8.22 를,
-    // fragment 1.5.4 는 kotlin-stdlib-jdk7/jdk8 1.6.21 을 끌어와 같은 클래스가 중복되던 문제를 막는다.
-    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+    // kotlin-stdlib 버전 정렬: appcompat 과 광고 SDK 가 끌어오는 kotlin-stdlib 버전 차이를 맞춘다.
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.9.24"))
     implementation("androidx.appcompat:appcompat:1.7.0")
-    // Google AdMob 전면 광고 SDK
-    // 25.5.0: 2026-09 배포된 최신 안정판. minSdk 24, compileSdk 36 / Java 17 과 호환된다.
+    // Google AdMob 전면 광고 SDK (광고 전용 — Billing 라이브러리 없음)
     implementation("com.google.android.gms:play-services-ads:25.5.0")
 }
