@@ -3,7 +3,7 @@
 `janggi-android` 브랜치입니다. `main`(돌성구)은 그대로 두고, 이 브랜치 루트에 '장기 노(로)가다' 안드로이드 프로젝트를 올려 빌드합니다.
 
 - 패키지: `com.kimwansu.jangginorogada`
-- 버전: versionCode `21` / versionName `1.0.20`
+- 버전: versionCode `22` / versionName `1.0.21`
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 광고: AdMob 전면 광고 (`AndroidAds.showInterstitial()`, 앱 ID `ca-app-pub-8350312636758479~1070190349`, 단위 `.../5169217450` (돌성구와 분리된 전용 AdMob 앱))
 - 결제: 없음 — 순수 광고(AdMob) 전용 무료 앱. 1.0.20에서 Google Play 인앱결제(Billing 라이브러리·`AndroidBilling` 브리지·`BILLING` 권한·유료 달 충전 UI)를 완전히 제거했다.
@@ -50,6 +50,7 @@
 - **1.0.18 — 안전·경미**: 재연결에서 `board_json` 과 `board` 둘 다 지원(서버 RPC 는 `board_json`), 저장돼 있던 남은 시간도 복원. 닉네임·채팅 발신자·기보 대국자를 `escHtml()` 로 이스케이프(XSS). 기보 저장이 `QuotaExceededError` 면 오래된 기보부터 지우고 재시도. 연속 착수 시 앞 수 착수음이 애니메이션에 덮여 사라지던 것을 앞 수 소리를 먼저 울리도록 보완.
 - **1.0.19 — Play Billing Library 8.3.0**: Play Console 이 7.1.1 을 막아("최신 수익 창출 기능을 사용하려면 8.0.0 이상으로 업데이트") `com.android.billingclient:billing:7.1.1` → `8.3.0` 으로 올렸다. 8.x 에서 `ProductDetailsResponseListener.onProductDetailsResponse` 가 `List<ProductDetails>` 대신 `QueryProductDetailsResult` 를 받게 바뀐 것에 맞춰 `queryProductDetailsAsync` 콜백을 `queryResult.getProductDetailsList()` 로 수정했다. 결제·소비·보류결제 흐름과 게임 기능은 그대로다.
 - **1.0.20 — 결제 제거·광고 전용**: 사용자 지시("장기 결제 없애버리고 수정해줘")로 Google Play 인앱결제를 전부 걷어냈다. `app/build.gradle.kts` 에서 `com.android.billingclient:billing:8.3.0` 의존성 제거, `AndroidManifest.xml` 에서 `com.android.vending.BILLING` 권한 제거, `MainActivity.java` 에서 `BillingClient`·`MOON_SKUS`·`PurchasesUpdatedListener`·`queryAndLaunch`·`AndroidBilling` 브리지·결제 콜백(`callJs`) 제거. `index.html` 상점에서 "🌙 달 충전 (Google Play 결제)" 섹션과 `MOON_SKUS`/`onBillingSuccess`/`onBillingError`/`.moon-pkg` 핸들러를 삭제했다. 출석체크·광고 보상 대국권·달 교환(대국권 6종·나무/메탈 장기알·닉네임/급수 초기화)은 그대로다. AdMob·SoundPool 사운드 24종·TTS·WebView 는 무변경.
+- **1.0.21 — 플레이어 차단**: 사용자 요구("장기 플레이어 차단 생성해줘 차단하면 안만나는거로")로 상대를 차단하면 서로 매칭되지 않는다. `janggi_blocks`(blocker_id, blocked_id, blocked_name, created_at; PK (blocker_id, blocked_id), blocked_id 인덱스, RLS+권한 회수)와 RPC `janggi_block_player`·`janggi_unblock_player`·`janggi_blocked_list` 를 추가하고, `janggi_matchmaking` 이 양방향 차단 관계인 대기방을 후보에서 뺀다(`janggi-db/block-player.sql`). 앱에는 대국 화면 상대 바의 `🚫 차단` 버튼과 대국 종료 모달의 `🚫 상대 차단` 버튼(사람 상대일 때만, 봇·관전은 숨김), 확인 모달(`'{닉}'님을 차단할까요? 차단하면 앞으로 매칭되지 않습니다.`), 프로필 모달의 `🚫 차단 관리 (N)` 목록·`차단 해제` 를 넣었다. 차단/해제는 서버 RPC 와 `localStorage` 캐시(`janggi_blocked_players`, 미전송 차단·해제 큐)를 함께 쓰고, 매칭 응답에 차단한 상대 id 가 있으면 대국을 취소하고 대국권을 돌려준다. 닉네임은 `escHtml()` 로 이스케이프한다. 차단/해제 안내에는 `playAlert('win')` 을 쓰지 않는다. AdMob·사운드 24종·결제 제거 상태는 무변경.
 - 등급 확장(1.0.11): `rankIndexToGrade` 마지막에 `최태ONE`(8단, idx 25) → `TWO재용`(9단, idx 26) 추가(현장부소장 4~5단 → 현장소장 6~7단 → 최태ONE → TWO재용). `rankIndexToLabel`/승급 상한도 26으로 맞췄다.
 - 등급 아이콘(1.0.12): 모든 등급 문자열 앞에 `👷` 화이바 얼굴 + 직종/계급별 고유 아이콘을 달았다 — `👷🚦 유도원`, `👷🔥 화기감시자`, `👷🧱 석고조공`, `👷⚡ 전기조공`, `👷🔧 배관조공`, `👷🛠️ 석고기공`, `👷💡 전기기공`, `👷🗜️ 배관기공`, `👷🦺 안전팀장`, `👷🪧 석고팀장`, `👷🔌 전기팀장`, `👷⚙️ 배관팀장`, `👷🎖️ 현장부소장`, `👷🏆 현장소장`, `💎 최태ONE`, `👑 TWO재용`.
 - 게임 원본: `app/src/main/assets/index.html` — `mini-apps/janggi/index.html`을 그대로 복사

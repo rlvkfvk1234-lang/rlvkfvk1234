@@ -69,6 +69,12 @@
     background: linear-gradient(180deg, #fde68a, #f59e0b); border-color: #b45309; color: #451a03;
   }
   .pill-btn:active { transform: scale(0.96); }
+  .block-opp-btn {
+    border: 1px solid #b91c1c; background: #fee2e2; color: #7f1d1d;
+    border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: 800; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0; line-height: 1.2;
+  }
+  .block-opp-btn:active { transform: scale(0.96); }
 
   .player-bar {
     width: 100%; display: flex; align-items: center; justify-content: space-between;
@@ -457,7 +463,10 @@
       </div>
     </div>
     <div class="p-right">
-      <div class="timer-pill" id="timerHan">3분 · 03:00</div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button class="block-opp-btn" id="blockOppBtn" type="button" style="display:none;" aria-label="상대 차단" title="상대 차단">🚫 차단</button>
+        <div class="timer-pill" id="timerHan">3분 · 03:00</div>
+      </div>
       <div class="captured-row" id="capHan"></div>
     </div>
   </div>
@@ -716,7 +725,30 @@
       </div>
     </div>
     <div style="margin-bottom:10px;padding:7px 10px;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;font-size:10.5px;color:#991b1b;line-height:1.45;text-align:center;">⚠️ 계정 삭제·탈퇴 또는 게임(앱) 삭제 시 모든 데이터는 초기화됩니다.</div>
+    <button class="ctrl-btn" id="openBlockBtn" type="button" style="width:100%;margin-bottom:8px;padding:10px;">🚫 차단 관리 (0)</button>
     <button class="start-btn" id="profileCloseBtn" type="button">확인</button>
+  </div>
+</div>
+
+<!-- 🚫 차단 관리 모달 -->
+<div class="overlay" id="blockModal">
+  <div class="modal">
+    <h2>🚫 차단 관리</h2>
+    <div class="modal-sub" id="blockSub">차단한 플레이어는 매칭에서 서로 만나지 않아요</div>
+    <div class="rank-list" id="blockList" style="max-height:220px;"></div>
+    <button class="start-btn" id="blockCloseBtn" type="button" style="margin-top:10px;">닫기</button>
+  </div>
+</div>
+
+<!-- 🚫 차단 확인 모달 -->
+<div class="overlay" id="blockConfirmModal">
+  <div class="modal">
+    <h2>🚫 차단하기</h2>
+    <div class="modal-sub" id="blockConfirmDesc">이 상대를 차단할까요? 차단하면 앞으로 매칭되지 않습니다.</div>
+    <div class="seg-row seg-2" style="margin-top:10px;">
+      <button class="ctrl-btn" id="blockCancelBtn" type="button" style="padding:11px;">취소</button>
+      <button class="ctrl-btn danger" id="blockOkBtn" type="button" style="padding:11px;">차단하기</button>
+    </div>
   </div>
 </div>
 
@@ -811,6 +843,7 @@
       <button class="ctrl-btn" id="endLobbyBtn" type="button" style="padding:11px;">초기 화면으로</button>
       <button class="ctrl-btn primary" id="rematchBtn" type="button" style="padding:11px;">다시 한 판</button>
     </div>
+    <button class="ctrl-btn" id="endBlockBtn" type="button" style="width:100%;margin-top:6px;padding:10px;display:none;">🚫 상대 차단</button>
   </div>
 </div>
 
@@ -1196,6 +1229,7 @@
   let myCurLosses = Number((() => { try { return localStorage.getItem('jg_cur_losses'); } catch (_) { return null; } })() || '0') || 0;
   let oppName = '상대';
   let oppRating = 1200;
+  let oppId = null;           // 사람 상대의 서버 플레이어 id (봇·관전이면 null)
   let anim = null;            // { piece, fx, fy, tx, ty, start, dur, fromTop }
   let impact = null;          // { gx, gy, start, dur, heavy }
   let aiDepth = 3;            // 고수 AI 기본
@@ -1417,6 +1451,223 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // --- 플레이어 차단 (1.0.21) ---
+  // 차단한 상대는 매칭에서 서로 만나지 않는다. 서버(janggi_blocks) + localStorage 캐시.
+  const BLOCK_STORE_KEY = 'janggi_blocked_players';
+  const BLOCK_UNBLOCK_QUEUE_KEY = 'janggi_blocked_unblock_queue';
+
+  function loadBlockedPlayers() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(BLOCK_STORE_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      const out = [];
+      const seen = {};
+      raw.forEach((r) => {
+        if (!r || typeof r !== 'object') return;
+        const id = String(r.id || r.blocked_id || '').trim();
+        if (!id || seen[id]) return;
+        seen[id] = 1;
+        out.push({
+          id,
+          name: String(r.name != null ? r.name : (r.blocked_name || '')).trim().slice(0, 24),
+          at: Number(r.at || r.created_at) || Date.now(),
+          pending: (r.pending === 'add' || r.pending === 1) ? 'add' : 0
+        });
+      });
+      return out;
+    } catch (_) { return []; }
+  }
+  function saveBlockedPlayers() {
+    try { localStorage.setItem(BLOCK_STORE_KEY, JSON.stringify(blockedPlayers)); } catch (_) {}
+  }
+  function loadUnblockQueue() {
+    try {
+      const q = JSON.parse(localStorage.getItem(BLOCK_UNBLOCK_QUEUE_KEY) || '[]');
+      return Array.isArray(q) ? q.map(String) : [];
+    } catch (_) { return []; }
+  }
+  function saveUnblockQueue(q) {
+    try {
+      if (q && q.length) localStorage.setItem(BLOCK_UNBLOCK_QUEUE_KEY, JSON.stringify(q));
+      else localStorage.removeItem(BLOCK_UNBLOCK_QUEUE_KEY);
+    } catch (_) {}
+  }
+  let blockedPlayers = loadBlockedPlayers();
+  let blockUnblockQueue = loadUnblockQueue();
+  let pendingBlockTarget = null;
+
+  // 상대 서버 id 가 있으면 id 로만 확인한다(닉네임 기본값 '한양초수' 등 다른 사람 오차단 방지).
+  // 서버 id 없이 닉네임만 있는 로컬/데모 매칭에서만 이름으로 확인한다.
+  function isBlockedPlayer(id, name) {
+    const pid = String(id == null ? '' : id).trim();
+    if (pid) return blockedPlayers.some((b) => b.id === pid);
+    const nm = String(name == null ? '' : name).trim();
+    return !!(nm && blockedPlayers.some((b) => b.name && b.name === nm));
+  }
+
+  function setBlockButtonsState() {
+    const human = !isSpectating && opponentType === 'human' && !!oppId;
+    const blocked = human && isBlockedPlayer(oppId);
+    const inGame = document.getElementById('blockOppBtn');
+    if (inGame) inGame.style.display = (human && !blocked) ? '' : 'none';
+    const endBtn = document.getElementById('endBlockBtn');
+    if (endBtn) {
+      endBtn.style.display = human ? '' : 'none';
+      endBtn.disabled = !human || blocked;
+      endBtn.textContent = blocked ? '✅ 차단된 상대' : '🚫 상대 차단';
+    }
+    const profBtn = document.getElementById('openBlockBtn');
+    if (profBtn) profBtn.textContent = `🚫 차단 관리 (${blockedPlayers.length})`;
+  }
+
+  function renderBlockedList() {
+    const listEl = document.getElementById('blockList');
+    const subEl = document.getElementById('blockSub');
+    if (subEl) subEl.textContent = `차단한 플레이어 ${blockedPlayers.length}명 · 차단한 상대는 매칭에서 서로 만나지 않아요`;
+    if (!listEl) return;
+    if (!blockedPlayers.length) {
+      listEl.innerHTML = '<div style="text-align:center;color:#785636;padding:18px 0;font-size:12px;">차단한 플레이어가 없어요.</div>';
+      return;
+    }
+    listEl.innerHTML = blockedPlayers.map((b) => {
+      let date = '';
+      try { date = new Date(Number(b.at) || Date.now()).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }); } catch (_) {}
+      const nm = escHtml(b.name || '알 수 없는 상대');
+      return `<div class="rank-row">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🚫 <b>${nm}</b> <span style="font-size:10.5px;color:#8a4b08;">${escHtml(date)}${b.pending === 'add' ? ' · 저장 대기' : ''}</span></span>
+        <button class="ctrl-btn" type="button" data-unblock="${escHtml(b.id)}" style="padding:5px 10px;flex:0 0 auto;">차단 해제</button>
+      </div>`;
+    }).join('');
+    listEl.querySelectorAll('[data-unblock]').forEach((btn) => {
+      btn.onclick = () => unblockPlayer(btn.dataset.unblock);
+    });
+  }
+
+  function askBlockPlayer(id, name) {
+    const pid = String(id == null ? '' : id).trim();
+    const nm = String(name == null ? '' : name).trim() || '상대';
+    if (!pid) { showBanner('차단할 수 없는 상대예요'); return; }
+    if (pid === getPlayerId()) { showBanner('나 자신은 차단할 수 없어요'); return; }
+    if (isBlockedPlayer(pid)) { showBanner(`이미 차단한 상대예요: ${nm}`, 1600); return; }
+    pendingBlockTarget = { id: pid, name: nm };
+    const desc = document.getElementById('blockConfirmDesc');
+    if (desc) desc.textContent = `'${nm}'님을 차단할까요? 차단하면 앞으로 매칭되지 않습니다.`;
+    document.getElementById('blockConfirmModal').classList.add('open');
+  }
+
+  async function blockPlayer(id, name) {
+    const pid = String(id == null ? '' : id).trim();
+    if (!pid || pid === getPlayerId() || isBlockedPlayer(pid)) return false;
+    const nm = String(name == null ? '' : name).trim().slice(0, 24) || '상대';
+    blockedPlayers.push({ id: pid, name: nm, at: Date.now(), pending: 'add' });
+    saveBlockedPlayers();
+    setBlockButtonsState();
+    renderBlockedList();
+    showBanner(`🚫 ${nm}님을 차단했어요. 앞으로 매칭되지 않아요`, 2200);
+    const res = await rpc('janggi_block_player', { p_blocker_id: getPlayerId(), p_blocked_id: pid, p_blocked_name: nm });
+    if (res && res.ok !== false) {
+      const row = blockedPlayers.find((b) => b.id === pid);
+      if (row) { row.pending = 0; saveBlockedPlayers(); }
+      renderBlockedList();
+    }
+    return true;
+  }
+
+  async function unblockPlayer(id) {
+    const pid = String(id == null ? '' : id).trim();
+    if (!pid) return false;
+    const idx = blockedPlayers.findIndex((b) => b.id === pid);
+    if (idx < 0) return false;
+    blockedPlayers.splice(idx, 1);
+    saveBlockedPlayers();
+    setBlockButtonsState();
+    renderBlockedList();
+    showBanner('✅ 차단을 해제했어요', 1600);
+    const res = await rpc('janggi_unblock_player', { p_blocker_id: getPlayerId(), p_blocked_id: pid });
+    if (!(res && res.ok !== false)) {
+      if (blockUnblockQueue.indexOf(pid) < 0) blockUnblockQueue.push(pid);
+      saveUnblockQueue(blockUnblockQueue);
+    } else if (blockUnblockQueue.indexOf(pid) >= 0) {
+      blockUnblockQueue = blockUnblockQueue.filter((x) => x !== pid);
+      saveUnblockQueue(blockUnblockQueue);
+    }
+    return true;
+  }
+
+  async function syncBlockedPlayers() {
+    // 오프라인에서 누른 차단/해제를 서버와 다시 맞춘다.
+    const pendingAdds = blockedPlayers.filter((b) => b.pending === 'add');
+    for (const b of pendingAdds) {
+      const res = await rpc('janggi_block_player', { p_blocker_id: getPlayerId(), p_blocked_id: b.id, p_blocked_name: b.name });
+      if (res && res.ok !== false) { b.pending = 0; saveBlockedPlayers(); }
+    }
+    if (blockUnblockQueue.length) {
+      const left = [];
+      for (const id of blockUnblockQueue) {
+        const res = await rpc('janggi_unblock_player', { p_blocker_id: getPlayerId(), p_blocked_id: id });
+        if (!(res && res.ok !== false)) left.push(id);
+      }
+      blockUnblockQueue = left;
+      saveUnblockQueue(blockUnblockQueue);
+    }
+    const srv = await rpc('janggi_blocked_list', { p_blocker_id: getPlayerId() });
+    if (!Array.isArray(srv)) { renderBlockedList(); return false; }
+    const seen = {};
+    const merged = [];
+    srv.forEach((row) => {
+      if (!row || typeof row !== 'object') return;
+      const id = String(row.blocked_id || '').trim();
+      if (!id || seen[id] || blockUnblockQueue.indexOf(id) >= 0) return;
+      seen[id] = 1;
+      const local = blockedPlayers.find((b) => b.id === id);
+      merged.push({
+        id,
+        name: String(row.blocked_name || (local ? local.name : '')).trim().slice(0, 24),
+        at: Number(row.created_at) || (local ? local.at : Date.now()),
+        pending: 0
+      });
+    });
+    blockedPlayers.forEach((b) => {
+      if (seen[b.id] || blockUnblockQueue.indexOf(b.id) >= 0) return;
+      if (b.pending === 'add') { seen[b.id] = 1; merged.push(b); }
+    });
+    blockedPlayers = merged;
+    saveBlockedPlayers();
+    setBlockButtonsState();
+    renderBlockedList();
+    return true;
+  }
+
+  async function openBlockModal() {
+    renderBlockedList();
+    document.getElementById('blockModal').classList.add('open');
+    await syncBlockedPlayers();
+  }
+
+  // 차단한 상대와 매칭됐을 때(서버 SQL 이전이거나 서버 밖 매칭) 안전하게 취소하고 대국권을 돌려준다.
+  function cancelBlockedMatch(rid) {
+    stopMatchingTimers();
+    document.getElementById('matchModal').classList.remove('open');
+    document.getElementById('blockConfirmModal').classList.remove('open');
+    matchWaitRoomId = null;
+    if (rid) {
+      try { rpc('janggi_finish_room', { p_room_id: rid, p_winner: 'D', p_reason: '차단한 상대와 매칭되어 취소' }); } catch (_) {}
+    }
+    if (matchTicketSpent) {
+      matchTicketSpent = false;
+      myTickets += 1;
+      saveStore('jg_tickets', myTickets);
+      syncShopUI();
+    }
+    opponentType = 'bot';
+    roomId = null;
+    oppId = null;
+    document.getElementById('lobbyView').classList.add('open');
+    document.getElementById('endModal').classList.remove('open');
+    updateUI();
+    showBanner('🚫 차단한 상대와 매칭되어 취소했어요 · 대국권 1판을 돌려드렸습니다', 2800);
   }
 
   // --- 이동 규칙 (의사 합법 수) ---
@@ -1846,7 +2097,7 @@
       const lobbyOpen = document.getElementById('lobbyView').classList.contains('open');
       if (lobbyOpen) return;
       localStorage.setItem('jg_active_game', JSON.stringify({
-        opponentType, matchType, roomId, mySide, oppName, oppRating,
+        opponentType, matchType, roomId, mySide, oppName, oppRating, oppId,
         choSetup, hanSetup, board, turn, moveCount,
         capturedByCho, capturedByHan, leaveCount,
         choTime, hanTime, choStage, hanStage, choByoyomi, hanByoyomi,
@@ -1863,6 +2114,7 @@
     document.getElementById('endTitle').textContent = title;
     document.getElementById('endDesc').textContent = desc;
     document.getElementById('endModal').classList.add('open');
+    setBlockButtonsState();
     if (isSpectating) { stopSpectate(); updateUI(); return; }
     const iWon = (mySide === CHO && title.includes('초')) || (mySide === HAN && title.includes('한'));
     const iLost = (mySide === CHO && title.includes('한')) || (mySide === HAN && title.includes('초'));
@@ -2185,6 +2437,7 @@
     const rBtn = document.getElementById('resignBtn');
     rBtn.disabled = isSpectating ? false : gameOver;
     rBtn.textContent = isSpectating ? '👁️ 나가기' : '🏳 기권';
+    setBlockButtonsState();
     updateTimerUI();
   }
 
@@ -3379,6 +3632,7 @@
   };
 
   async function openProfileModal() {
+    setBlockButtonsState();
     const curN = loadStore('jg_nick', '') || (document.getElementById('nickInput') ? document.getElementById('nickInput').value : '') || '한양초수';
     document.getElementById('profTitle').textContent = `${rankIndexToLabel(myRankIdx)} ${curN}`;
     document.getElementById('profRating').textContent = `${myRating.toFixed(1)}p`;
@@ -3422,6 +3676,23 @@
   if (lobbyProfBtn) lobbyProfBtn.onclick = openProfileModal;
   const profCloseBtn = document.getElementById('profileCloseBtn');
   if (profCloseBtn) profCloseBtn.onclick = () => document.getElementById('profileModal').classList.remove('open');
+  const openBlockBtn = document.getElementById('openBlockBtn');
+  if (openBlockBtn) openBlockBtn.onclick = () => { openBlockModal(); };
+  const blockCloseBtn = document.getElementById('blockCloseBtn');
+  if (blockCloseBtn) blockCloseBtn.onclick = () => document.getElementById('blockModal').classList.remove('open');
+  const blockOppBtn = document.getElementById('blockOppBtn');
+  if (blockOppBtn) blockOppBtn.onclick = () => { askBlockPlayer(oppId, oppName); };
+  const endBlockBtn = document.getElementById('endBlockBtn');
+  if (endBlockBtn) endBlockBtn.onclick = () => { askBlockPlayer(oppId, oppName); };
+  const blockCancelBtn = document.getElementById('blockCancelBtn');
+  if (blockCancelBtn) blockCancelBtn.onclick = () => { pendingBlockTarget = null; document.getElementById('blockConfirmModal').classList.remove('open'); };
+  const blockOkBtn = document.getElementById('blockOkBtn');
+  if (blockOkBtn) blockOkBtn.onclick = async () => {
+    const tgt = pendingBlockTarget;
+    pendingBlockTarget = null;
+    document.getElementById('blockConfirmModal').classList.remove('open');
+    if (tgt) await blockPlayer(tgt.id, tgt.name);
+  };
 
   // --- 설정창 선명한 SVG 팔각 장기알 차림 버튼 렌더링 ---
   function miniOctSVG(ch, isCho) {
@@ -3573,6 +3844,7 @@
     oppRating = 1200 + Math.floor(Math.random() * 400);
     hanSetup = bot.setup;
     roomId = null;
+    oppId = null;
     initBoard();
     playSlidingDoor();
     showBanner('대국 시작!');
@@ -3618,13 +3890,22 @@
     });
 
     if (room && room.status === 'playing') {
+      const iAmCho = room.cho_id === getPlayerId();
+      const roomOppId = iAmCho ? room.han_id : room.cho_id;
+      const roomOppName = iAmCho ? room.han_name : room.cho_name;
+      // 서버가 차단 관계를 걸러 주지만, 클라이언트에서도 한 번 더 막는다.
+      if (isBlockedPlayer(roomOppId, roomOppName)) {
+        cancelBlockedMatch(room.id);
+        return;
+      }
       document.getElementById('matchModal').classList.remove('open');
       matchWaitRoomId = null;
       matchTicketSpent = false;
       opponentType = 'human';
       roomId = room.id;
-      mySide = (room.cho_id === getPlayerId()) ? CHO : HAN;
-      oppName = (mySide === CHO) ? room.han_name : room.cho_name;
+      mySide = iAmCho ? CHO : HAN;
+      oppName = (mySide === CHO) ? (room.han_name || '상대') : (room.cho_name || '상대');
+      oppId = roomOppId || null;
       oppRating = (mySide === CHO) ? (room.han_rating || 1200) : (room.cho_rating || 1200);
       choSetup = room.cho_setup || 'msms';
       hanSetup = room.han_setup || 'msms';
@@ -3644,6 +3925,10 @@
       if (waitRoomId) {
         const polled = await rpc('janggi_poll_room', { p_room_id: waitRoomId, p_player_id: getPlayerId() });
         if (polled && polled.status === 'playing') {
+          if (isBlockedPlayer(polled.han_id, polled.han_name)) {
+            cancelBlockedMatch(polled.id);
+            return;
+          }
           stopMatchingTimers();
           document.getElementById('matchModal').classList.remove('open');
           matchWaitRoomId = null;
@@ -3652,6 +3937,7 @@
           roomId = polled.id;
           mySide = CHO;
           oppName = polled.han_name || '상대';
+          oppId = polled.han_id || null;
           oppRating = polled.han_rating || 1200;
           choSetup = polled.cho_setup || choSetup;
           hanSetup = polled.han_setup || 'msms';
@@ -3743,6 +4029,7 @@
       mySide = CHO;
       myName = room.cho_name || '초(楚)';
       oppName = room.han_name || '한(漢)';
+      oppId = null;
       choSetup = room.cho_setup || 'msms';
       hanSetup = room.han_setup || 'smsm';
       initBoard({ spectate: true, clock: false });   // 판 생성 + 상태 초기화 (시계는 돌리지 않음)
@@ -3785,6 +4072,7 @@
       mySide = CHO;
       myName = m.cho || '초(楚)';
       oppName = m.han || '한(漢)';
+      oppId = null;
       choSetup = m.choSetup || 'msms';
       hanSetup = m.hanSetup || 'smsm';
       initBoard({ spectate: true, clock: false });   // 판 생성 + 상태 초기화 (시계는 돌리지 않음)
@@ -3926,12 +4214,18 @@
       clearActiveGame();
       return;
     }
+    if ((saved.opponentType || 'bot') === 'human' && isBlockedPlayer(saved.oppId || '', saved.oppName || '')) {
+      // 차단한 상대와의 대국은 재연결하지 않는다.
+      clearActiveGame();
+      return;
+    }
     opponentType = saved.opponentType || 'bot';
     matchType = saved.matchType || 'normal';
     roomId = saved.roomId || null;
     mySide = saved.mySide || CHO;
     oppName = saved.oppName || '상대';
     oppRating = saved.oppRating || 1200;
+    oppId = saved.oppId || null;
     choSetup = saved.choSetup || 'msms';
     hanSetup = saved.hanSetup || 'msms';
     const savedLeave = (Number(saved.leaveCount) || 0) + 1;
