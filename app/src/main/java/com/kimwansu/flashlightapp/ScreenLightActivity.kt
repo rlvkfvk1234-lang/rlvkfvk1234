@@ -8,6 +8,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -48,6 +49,7 @@ class ScreenLightActivity : AppCompatActivity() {
         window.attributes = attrs
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        applySystemBarInsets()
         hideSystemBars()
 
         root.setOnClickListener { setControlsVisible(!controlsVisible) }
@@ -86,6 +88,30 @@ class ScreenLightActivity : AppCompatActivity() {
         window.attributes = attrs
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
+    }
+
+    /**
+     * 시스템 바(스와이프로 잠깐 나타날 때 포함)와 디스플레이 컷아웃 인셋만큼 여백을 줘서
+     * 하단 조절 버튼이 내비게이션 바·컷아웃에 가리지 않게 한다.
+     */
+    private fun applySystemBarInsets() {
+        val baseLeft = root.paddingLeft
+        val baseTop = root.paddingTop
+        val baseRight = root.paddingRight
+        val baseBottom = root.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            root.setPadding(
+                baseLeft + bars.left,
+                baseTop + bars.top,
+                baseRight + bars.right,
+                baseBottom + bars.bottom
+            )
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun hideSystemBars() {

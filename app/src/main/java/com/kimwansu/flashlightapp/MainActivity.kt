@@ -1,15 +1,21 @@
 package com.kimwansu.flashlightapp
 
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -60,8 +66,7 @@ class MainActivity : AppCompatActivity(), TorchController.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightNavigationBars = true
+        setupEdgeToEdge()
 
         powerButton = findViewById(R.id.powerButton)
         statusText = findViewById(R.id.statusText)
@@ -103,6 +108,47 @@ class MainActivity : AppCompatActivity(), TorchController.Listener {
             }
         }
         beginEntryFlow()
+    }
+
+    /**
+     * targetSdk 36(Android 15/16)의 edge-to-edge 강제 환경에서도 상단 상태바·디스플레이 컷아웃,
+     * 하단 내비게이션 바에 내용이 겹치지 않도록 스크롤 영역에 시스템 인셋만큼 여백을 준다.
+     * (배경 그라데이션·켜짐 틴트·스플래시는 화면 전체를 그대로 채운다.)
+     */
+    @Suppress("DEPRECATION")
+    private fun setupEdgeToEdge() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        // 밝은 배경 뒤로 상태바·내비게이션 바가 비치므로 어두운 아이콘으로 표시한다.
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
+
+        // 인셋 영역에도 같은 배경 그라데이션이 이어지도록 바 색을 투명으로 둔다.
+        window.statusBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.navigationBarColor = Color.TRANSPARENT
+        }
+
+        val root = findViewById<View>(R.id.root)
+        val scroll = findViewById<ScrollView>(R.id.mainScroll)
+        val baseLeft = scroll.paddingLeft
+        val baseTop = scroll.paddingTop
+        val baseRight = scroll.paddingRight
+        val baseBottom = scroll.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            scroll.setPadding(
+                baseLeft + bars.left,
+                baseTop + bars.top,
+                baseRight + bars.right,
+                baseBottom + bars.bottom
+            )
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun setupViews() {

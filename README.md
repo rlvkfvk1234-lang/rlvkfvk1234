@@ -1,10 +1,10 @@
-# 딱켜짐 후레쉬 — Android (1.0.1)
+# 딱켜짐 후레쉬 — Android (1.0.2)
 
 `flashlight-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
 
 - **앱 이름**: 딱켜짐 후레쉬
 - **패키지**: `com.kimwansu.flashlightapp`
-- **버전**: versionCode `2` / versionName `1.0.1`
+- **버전**: versionCode `3` / versionName `1.0.2`
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
 - **광고 전용(AdMob)** — Billing 라이브러리 없음, `BILLING` 권한 없음
 - **광고 타이밍**: 사용자 요구 `"후레쉬는 들어갈때 광고뜨는거로"`
@@ -38,6 +38,16 @@
   - 플래시 없는 기기: "이 기기에는 카메라 플래시가 없어요. 아래 화면 조명을 사용해 보세요."
   - 다른 앱이 카메라 사용 중(`CameraAccessException.CAMERA_IN_USE` / `MAX_CAMERAS_IN_USE` / `onTorchModeUnavailable`): "다른 앱이 카메라를 사용 중이라 플래시를 켤 수 없어요. 잠시 후 다시 시도해 주세요."
   - 카메라 비활성/차단/기타 오류도 각각 한국어 문구로 표시.
+
+## 변경 이력
+
+- **1.0.2 (versionCode 3)**: 상단 상태바·디스플레이 컷아웃, 하단 내비게이션 바 인셋 수정.
+  - 원인: targetSdk 36(Android 15/16) edge-to-edge 강제 환경에서 `MainActivity`에 시스템 인셋 패딩이 없어 헤더(아이콘·제목)가 상태바와, 하단 문구가 내비게이션 바와 겹쳤음.
+  - `MainActivity`: `WindowCompat.setDecorFitsSystemWindows(window, false)` + `ViewCompat.setOnApplyWindowInsetsListener` 로 스크롤 영역(`mainScroll`)에 `systemBars() or displayCutout()` 인셋 패딩 적용(좌/상/우/하), 상태바·내비게이션 바 투명 + 어두운 아이콘(`isAppearanceLightStatusBars`/`isAppearanceLightNavigationBars = true`).
+  - `ScreenLightActivity`: 같은 인셋 리스너를 루트에 적용해 시스템 바가 잠깐 나타날 때도 하단 버튼이 가리지 않게 함.
+  - 광고 ID·권한·최대 밝기 기본 동작은 변경 없음.
+- 1.0.1 (versionCode 2): 실제 AdMob ID 교체.
+- 1.0.0 (versionCode 1): 최초 빌드.
 
 ## AdMob 광고 ID (실제 ID, 1.0.1부터 적용)
 
