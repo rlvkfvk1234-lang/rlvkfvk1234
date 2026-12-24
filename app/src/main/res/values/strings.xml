@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">딱규격</string>
+    <string name="app_name">배관 규격</string>
     <string name="app_tagline">배관 규격 도면</string>
 
     <!-- ============================================================

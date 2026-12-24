@@ -20,7 +20,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * 딱규격 벡터 CAD 도면 뷰.
+ * 배관 규격 벡터 CAD 도면 뷰.
  * 논리 좌표계 1000×760 을 화면 크기에 맞춰 비율 유지로 그린다.
  */
 class BlueprintView @JvmOverloads constructor(

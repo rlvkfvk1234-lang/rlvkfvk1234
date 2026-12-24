@@ -1,10 +1,10 @@
-# 딱규격 — Android (1.0.0)
+# 배관 규격 — Android (1.0.1)
 
 `pipespec-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
 
-- **앱 이름**: 딱규격
+- **앱 이름**: 배관 규격
 - **패키지**: `com.kimwansu.pipespec`
-- **버전**: versionCode `1` / versionName `1.0.0`
+- **버전**: versionCode `2` / versionName `1.0.1`
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
 - **오프라인 즉시 조회 · 로그인 없음 · BILLING 권한 없음**
 - **광고**: 하단 고정 AdMob 적응형 배너 (Google 공식 테스트 ID — 실제 ID 교체 지점은 `app/src/main/res/values/strings.xml` 상단 두 줄)
