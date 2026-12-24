@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">딱규격</string>
+    <string name="app_tagline">배관 규격 도면</string>
+
+    <!-- ============================================================
+         AdMob 광고 ID — 실제 ID 교체 지점 (한 곳)
+         지금은 Google 공식 테스트 ID로 빌드·검증 완료.
+         실제 ID 발급 후 아래 두 줄만 바꾸면 된다.
+         - admob_app_id    : AdMob 앱 ID  (ca-app-pub-XXXX~YYYY)
+         - admob_banner_id : 하단 배너 광고 단위 ID (ca-app-pub-XXXX/ZZZZ)
+         ============================================================ -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+
+    <string name="tab_pipe">강관</string>
+    <string name="tab_elbow">엘보</string>
+    <string name="tab_fitting">이음쇠</string>
+    <string name="tab_flange">플랜지</string>
+
+    <string name="search_hint">검색</string>
+    <string name="prev_size_desc">작은 호칭</string>
+    <string name="next_size_desc">큰 호칭</string>
+    <string name="fav_add">☆</string>
+    <string name="fav_added">★</string>
+    <string name="fav_add_desc">즐겨찾기 추가</string>
+    <string name="fav_remove_desc">즐겨찾기 해제</string>
+    <string name="fav_title">즐겨찾기</string>
+    <string name="info_title">치수 정보</string>
+    <string name="ubolt_show">U볼트 호환 정보 보기</string>
+    <string name="ubolt_hide">U볼트 호환 정보 닫기</string>
+    <string name="ad_loading">광고</string>
+    <string name="ad_failed">광고를 불러오지 못했어요 (오프라인에서도 규격 조회는 정상 동작)</string>
+    <string name="no_spec_title">규격 없음</string>
+    <string name="no_spec_body">이 조합은 공식 KS/JIS 규격표에 규정이 없습니다.\n다른 호칭경이나 타입을 선택해 주세요.</string>
+    <string name="info_source_steel">단위중량은 W = 0.02466 × t × (OD − t) 계산값 (탄소강, KS D 3507·JIS G 3452·JIS G 3454)</string>
+    <string name="info_source_sts">단위중량은 W = 0.02491 × t × (OD − t) 계산값 (스테인리스, JIS G 3459)</string>
+    <string name="info_source_pvc">단위중량은 ρ·π/4·(OD² − ID²) 계산값 (경질 PVC ρ = 1.43 g/cm³)</string>
+    <string name="info_source_drawing">도면은 치수 비율을 반영한 정면 개략도(벡터 CAD)입니다. 실제 제작·발주는 규격 원문과 제조사 도면을 확인하세요.</string>
+</resources>

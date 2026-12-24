@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 파이프 단면 링 -->
+    <path
+        android:pathData="M54,35 A19,19 0 1,0 54,73 A19,19 0 1,0 54,35"
+        android:strokeWidth="3.8"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M54,41 A13,13 0 1,0 54,67 A13,13 0 1,0 54,41"
+        android:strokeWidth="3.8"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+    <!-- 중심선 -->
+    <path
+        android:pathData="M30,54 L40,54 M68,54 L78,54 M54,30 L54,40 M54,68 L54,78"
+        android:strokeWidth="1.2"
+        android:strokeColor="#DDD2E8FF"
+        android:strokeLineCap="round" />
+    <!-- 외경 치수선 -->
+    <path
+        android:pathData="M35,28 L73,28 M35,25 L35,33 M73,25 L73,33"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FF8CF4E4"
+        android:strokeLineCap="round" />
+    <!-- 내경 치수선 -->
+    <path
+        android:pathData="M41,49 L67,49 M41,46.5 L41,51.5 M67,46.5 L67,51.5"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF8CF4E4"
+        android:strokeLineCap="round" />
+    <!-- 두께 표시 -->
+    <path
+        android:pathData="M67,63 L73,63 M67,60.5 L67,65.5 M73,60.5 L73,65.5"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FF8CF4E4"
+        android:strokeLineCap="round" />
+</vector>
