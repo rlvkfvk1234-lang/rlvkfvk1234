@@ -4,14 +4,12 @@
     <string name="app_tagline">배관 규격 도면</string>
 
     <!-- ============================================================
-         AdMob 광고 ID — 실제 ID 교체 지점 (한 곳)
-         지금은 Google 공식 테스트 ID로 빌드·검증 완료.
-         실제 ID 발급 후 아래 두 줄만 바꾸면 된다.
-         - admob_app_id    : AdMob 앱 ID  (ca-app-pub-XXXX~YYYY)
-         - admob_banner_id : 하단 배너 광고 단위 ID (ca-app-pub-XXXX/ZZZZ)
+         AdMob 광고 ID — 실제 ID 적용 (2026-12-25)
+         - admob_app_id    : AdMob 앱 ID  (배관 규격 · pub-8350312636758479)
+         - admob_banner_id : 하단 배너 광고 단위 ID (배관 규격 하단 배너)
          ============================================================ -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-8350312636758479~3319136044</string>
+    <string name="admob_banner_id" translatable="false">ca-app-pub-8350312636758479/3098489248</string>
 
     <string name="tab_pipe">강관</string>
     <string name="tab_elbow">엘보</string>

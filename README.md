@@ -1,13 +1,13 @@
-# 배관 규격 — Android (1.0.1)
+# 배관 규격 — Android (1.0.2)
 
 `pipespec-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
 
 - **앱 이름**: 배관 규격
 - **패키지**: `com.kimwansu.pipespec`
-- **버전**: versionCode `2` / versionName `1.0.1`
+- **버전**: versionCode `3` / versionName `1.0.2`
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
 - **오프라인 즉시 조회 · 로그인 없음 · BILLING 권한 없음**
-- **광고**: 하단 고정 AdMob 적응형 배너 (Google 공식 테스트 ID — 실제 ID 교체 지점은 `app/src/main/res/values/strings.xml` 상단 두 줄)
+- **광고**: 하단 고정 AdMob 적응형 배너 (실제 ID 적용 — `app/src/main/res/values/strings.xml` 상단 두 줄)
 - **테마**: 야외 햇빛에서도 잘 보이는 밝은 도면 라이트 테마(흰 도면 카드 + 진한 네이비 글씨 + 파란 CAD 선 + 청록 치수선)
 
 ## 기능
@@ -79,13 +79,13 @@
 - **STS 소켓(SW)**: JIS B 2316:2017 표5/6 검증 범위 15A~80A만 수록
 - **U볼트**: SPS 규격표 참고값 15A~100A만
 
-## AdMob 실제 ID 교체 (한 곳)
+## AdMob 실제 ID (한 곳)
 `app/src/main/res/values/strings.xml` 상단:
 ```xml
-<string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-<string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+<string name="admob_app_id" translatable="false">ca-app-pub-8350312636758479~3319136044</string>
+<string name="admob_banner_id" translatable="false">ca-app-pub-8350312636758479/3098489248</string>
 ```
-현재는 Google 공식 테스트 ID입니다. 실제 ID 발급 후 두 줄만 바꾸고 재빌드하면 됩니다.
+2026-12-25 AdMob(`rlvkfvk1123@gmail.com`, 게시자 `pub-8350312636758479`)에서 발급한 실제 ID입니다. 앱 `배관 규격`, 배너 광고 단위 `배관 규격 하단 배너`.
 
 ## 빌드
 GitHub Actions `Build AAB` (main 브랜치의 `.github/workflows/main.yml`)를 `--ref pipespec-android` 로 실행:
