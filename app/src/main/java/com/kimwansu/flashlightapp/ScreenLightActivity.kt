@@ -14,7 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * 화면 조명: 화면 밝기를 100%(1.0f)로 올리고 하얀(또는 따뜻한) 불빛을 화면 가득 비춘다.
+ * 화면 조명: 화면 밝기를 100%(1.0f)로 올리고 순백색(#FFFFFF) 불빛을 화면 가득 비춘다.
  * - 시스템 밝기 설정은 건드리지 않고 이 창의 밝기만 1.0f로 올린다(나가면 자동으로 원래대로).
  * - 종료 시 창 밝기/화면 켜짐 유지를 원래 값으로 되돌린다.
  */
@@ -23,10 +23,8 @@ class ScreenLightActivity : AppCompatActivity() {
     private lateinit var root: View
     private lateinit var controlsBar: LinearLayout
     private lateinit var whiteButton: TextView
-    private lateinit var warmButton: TextView
 
     private val handler = Handler(Looper.getMainLooper())
-    private var warmMode = false // 기본: 순백색
     private var controlsVisible = true
     private var originalBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 
@@ -39,7 +37,6 @@ class ScreenLightActivity : AppCompatActivity() {
         root = findViewById(R.id.screenLightRoot)
         controlsBar = findViewById(R.id.lightControls)
         whiteButton = findViewById(R.id.btnWhite)
-        warmButton = findViewById(R.id.btnWarm)
 
         // 원래 창 밝기를 기억해 두고 최대 밝기(1.0f)로 올린다.
         originalBrightness = window.attributes.screenBrightness
@@ -54,12 +51,6 @@ class ScreenLightActivity : AppCompatActivity() {
 
         root.setOnClickListener { setControlsVisible(!controlsVisible) }
         whiteButton.setOnClickListener {
-            warmMode = false
-            applyColor()
-            restartAutoHide()
-        }
-        warmButton.setOnClickListener {
-            warmMode = true
             applyColor()
             restartAutoHide()
         }
@@ -122,10 +113,9 @@ class ScreenLightActivity : AppCompatActivity() {
     }
 
     private fun applyColor() {
-        // 순백색(#FFFFFF) / 밝은 따뜻한 흰색(#FFF4DC)
-        root.setBackgroundColor(if (warmMode) 0xFFFFF4DC.toInt() else 0xFFFFFFFF.toInt())
-        warmButton.isSelected = warmMode
-        whiteButton.isSelected = !warmMode
+        // 항상 순백색(#FFFFFF) — 주광색/노란기 없이 백색 불빛만 비춘다.
+        root.setBackgroundColor(0xFFFFFFFF.toInt())
+        whiteButton.isSelected = true
     }
 
     private fun setControlsVisible(visible: Boolean) {

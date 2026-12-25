@@ -8,17 +8,17 @@
     <path
         android:pathData="M54,23 L54,33"
         android:strokeWidth="4"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF5E7691"
         android:strokeLineCap="round" />
     <path
         android:pathData="M42.5,27 L46.5,35.5"
         android:strokeWidth="4"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF5E7691"
         android:strokeLineCap="round" />
     <path
         android:pathData="M65.5,27 L61.5,35.5"
         android:strokeWidth="4"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF5E7691"
         android:strokeLineCap="round" />
     <!-- flashlight head -->
     <path
@@ -29,7 +29,7 @@
         android:pathData="M37,37 L71,37 L63,51 L45,51 Z" />
     <!-- lens -->
     <path
-        android:fillColor="#FFFFF4CC"
+        android:fillColor="#FFFFFFFF"
         android:pathData="M43,39.5 L65,39.5 L63.2,44.5 L44.8,44.5 Z" />
     <!-- body -->
     <path
@@ -48,6 +48,6 @@
         android:strokeLineCap="round" />
     <!-- switch -->
     <path
-        android:fillColor="#FFFFC233"
+        android:fillColor="#FF3B6FB6"
         android:pathData="M49,58 h10 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-10 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
 </vector>

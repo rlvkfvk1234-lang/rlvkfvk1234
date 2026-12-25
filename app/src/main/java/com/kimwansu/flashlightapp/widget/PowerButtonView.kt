@@ -18,7 +18,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 /**
  * 큰 중앙 전원 버튼.
  * 꺼짐: 짙은 네이비 원판 + 흰 전원 아이콘(고대비)
- * 켜짐: 따뜻한 앰버 원판 + 바깥으로 번지는 밝은 노란 빛무리
+ * 켜짐: 순백색 원판 + 짙은 아이콘 + 바깥으로 번지는 밝은 백색 빛무리
  */
 class PowerButtonView @JvmOverloads constructor(
     context: Context,
@@ -44,12 +44,13 @@ class PowerButtonView @JvmOverloads constructor(
 
     private val colorOffTop = Color.parseColor("#3C4760")
     private val colorOffBottom = Color.parseColor("#222A3A")
-    private val colorOnTop = Color.parseColor("#FFE066")
-    private val colorOnBottom = Color.parseColor("#FF9500")
-    private val ringOff = Color.parseColor("#E7E0D0")
-    private val ringOn = Color.parseColor("#FFC233")
-    private val innerRingOff = Color.parseColor("#F2EBD9")
-    private val innerRingOn = Color.parseColor("#FFD98A")
+    private val colorOnTop = Color.parseColor("#FFFFFF")
+    private val colorOnBottom = Color.parseColor("#E2EAF4")
+    private val ringOff = Color.parseColor("#D5DCE6")
+    private val ringOn = Color.parseColor("#8FB0D6")
+    private val innerRingOff = Color.parseColor("#E3E8EF")
+    private val innerRingOn = Color.parseColor("#B9CCE2")
+    private val colorIconOn = Color.parseColor("#1E2633")
 
     // 그리기 중 할당을 피하려고 크기가 정해질 때 한 번만 만든다.
     private var cx = 0f
@@ -74,9 +75,9 @@ class PowerButtonView @JvmOverloads constructor(
         glowShader = RadialGradient(
             cx, cy, baseR,
             intArrayOf(
-                Color.argb(170, 255, 186, 46),
-                Color.argb(90, 255, 200, 70),
-                Color.argb(0, 255, 210, 90)
+                Color.argb(190, 255, 255, 255),
+                Color.argb(110, 225, 238, 255),
+                Color.argb(0, 200, 225, 255)
             ),
             floatArrayOf(0.30f, 0.66f, 1f),
             Shader.TileMode.CLAMP
@@ -156,7 +157,8 @@ class PowerButtonView @JvmOverloads constructor(
             }
         }
 
-        // 전원 아이콘 (위가 열린 원호 + 세로선)
+        // 전원 아이콘 (위가 열린 원호 + 세로선) — 켜짐(흰 원판)에서는 짙은 색으로 뒤집는다.
+        iconPaint.color = blend(Color.WHITE, colorIconOn, g)
         iconPaint.strokeWidth = discR * 0.115f
         val r = discR * 0.40f
         arcRect.set(cx - r, cy - r, cx + r, cy + r)

@@ -44,8 +44,7 @@
     <string name="screen_light_title">화면 조명</string>
     <string name="screen_light_subtitle">플래시 대신 화면을 최대 밝기로 비춰요</string>
     <string name="screen_light_hint">화면을 탭하면 버튼이 사라져요</string>
-    <string name="screen_light_white">하얀 불빛</string>
-    <string name="screen_light_warm">따뜻한 불빛</string>
+    <string name="screen_light_white">백색</string>
     <string name="screen_light_close">종료</string>
 
     <!-- 스플래시 -->

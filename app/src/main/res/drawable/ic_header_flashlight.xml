@@ -4,25 +4,25 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
-    <!-- warm amber circle -->
+    <!-- cool white circle -->
     <path
-        android:fillColor="#FFFFB300"
+        android:fillColor="#FFE1EAF5"
         android:pathData="M24,2a22,22 0 1,0 0.01,0z" />
     <!-- light rays -->
     <path
         android:pathData="M24,8.5 L24,13"
         android:strokeWidth="2.2"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF7E95B0"
         android:strokeLineCap="round" />
     <path
         android:pathData="M16.2,11.2 L19.2,14.2"
         android:strokeWidth="2.2"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF7E95B0"
         android:strokeLineCap="round" />
     <path
         android:pathData="M31.8,11.2 L28.8,14.2"
         android:strokeWidth="2.2"
-        android:strokeColor="#FFFFFFFF"
+        android:strokeColor="#FF7E95B0"
         android:strokeLineCap="round" />
     <!-- flashlight head -->
     <path
@@ -37,6 +37,6 @@
         android:pathData="M20.5,23.5 h7 a2.5,2.5 0 0 1 2.5,2.5 v14 a2.5,2.5 0 0 1 -2.5,2.5 h-7 a2.5,2.5 0 0 1 -2.5,-2.5 v-14 a2.5,2.5 0 0 1 2.5,-2.5 z" />
     <!-- switch -->
     <path
-        android:fillColor="#FFFFC233"
+        android:fillColor="#FF3B6FB6"
         android:pathData="M22.5,27 h3 a1.5,1.5 0 0 1 1.5,1.5 v4 a1.5,1.5 0 0 1 -1.5,1.5 h-3 a1.5,1.5 0 0 1 -1.5,-1.5 v-4 a1.5,1.5 0 0 1 1.5,-1.5 z" />
 </vector>

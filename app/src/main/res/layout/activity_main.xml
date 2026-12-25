@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_main_gradient">
 
-    <!-- 켜졌을 때 화면 전체에 번지는 따뜻한 빛 -->
+    <!-- 켜졌을 때 화면 전체에 번지는 순백색 빛 -->
     <View
         android:id="@+id/onTint"
         android:layout_width="match_parent"
@@ -140,7 +140,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
                     android:layout_marginTop="4dp"
-                    android:progressBackgroundTint="#FFEADBB8"
+                    android:progressBackgroundTint="#FFDCE3EC"
                     android:progressTint="@color/accent"
                     android:splitTrack="false"
                     android:thumbTint="@color/accent" />

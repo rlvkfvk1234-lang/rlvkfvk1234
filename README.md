@@ -1,10 +1,10 @@
-# 딱켜짐 후레쉬 — Android (1.0.2)
+# 딱켜짐 후레쉬 — Android (1.0.3)
 
 `flashlight-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
 
 - **앱 이름**: 딱켜짐 후레쉬
 - **패키지**: `com.kimwansu.flashlightapp`
-- **버전**: versionCode `3` / versionName `1.0.2`
+- **버전**: versionCode `4` / versionName `1.0.3`
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
 - **광고 전용(AdMob)** — Billing 라이브러리 없음, `BILLING` 권한 없음
 - **광고 타이밍**: 사용자 요구 `"후레쉬는 들어갈때 광고뜨는거로"`
@@ -16,7 +16,7 @@
 ## 기능
 
 - **전원 버튼**: 큰 중앙 원형 버튼(`PowerButtonView`, 직접 그린 커스텀 뷰) — 누르면 즉시 `CameraManager` 로 플래시를 켜고 끈다.
-  - 꺼짐: 짙은 네이비 원판 + 흰 전원 아이콘(고대비), 켜짐: 따뜻한 앰버 원판 + 밝은 노란 빛무리 + 화면 전체가 따뜻하게 번지는 `onTint`.
+  - 꺼짐: 짙은 네이비 원판 + 흰 전원 아이콘(고대비), 켜짐: 순백색 원판 + 짙은 아이콘 + 밝은 백색 빛무리 + 화면 전체가 순백색으로 번지는 `onTint`.
 - **밝기(최대 기본값)**: Android 13(API 33)+ 에서 `FLASH_INFO_STRENGTH_MAXIMUM_LEVEL` 을 읽어 최대 단계(`maxLevel`)를 확인하고,
   - **기본 밝기는 항상 최대(`maxLevel`)** — 전원 ON 시 `turnOnTorchWithStrengthLevel(cameraId, maxLevel)` 로 켠다. 슬라이더도 기본 100%(최대).
   - 슬라이더로 1..`maxLevel` 조절(켜진 상태에서도 즉시 반영), 마지막 밝기는 `SharedPreferences` 에 저장.
@@ -26,9 +26,9 @@
   - 켜져 있을 때 깜빡임 모드를 고르면 즉시 그 패턴으로 깜빡이고, "끔"을 고르면 깜빡임을 멈추고 계속 켜 둔다.
   - 전원 OFF 또는 앱이 백그라운드로 가거나(`onStop`) 액티비티가 파괴될 때(`onDestroy`) 깜빡임을 반드시 멈춘다(멈춘 플래시·핸들러 누수 없음).
 - **화면 조명**: 플래시가 없거나 침대 옆 은은한 조명이 필요할 때.
-  - 창 밝기를 **100% (`screenBrightness = 1.0f`)** 로 올리고 화면 전체를 **순백색(`#FFFFFF`)** 또는 **밝은 따뜻한 흰색(`#FFF4DC`)** 으로 채운다(기본 순백색, 버튼으로 토글).
+  - 창 밝기를 **100% (`screenBrightness = 1.0f`)** 로 올리고 화면 전체를 **순백색(`#FFFFFF`)** 으로만 채운다(백색 고정).
   - 시스템 밝기 설정은 건드리지 않으며, 화면을 나가면 창 밝기·`FLAG_KEEP_SCREEN_ON` 을 원래 값으로 되돌린다.
-  - 화면을 탭하면 하단 조절 버튼(하얀 불빛 / 따뜻한 불빛 / 종료)이 나타나고 4초 뒤 자동으로 숨는다. 뒤로 가기로도 종료.
+  - 화면을 탭하면 하단 조절 버튼(백색 / 종료)이 나타나고 4초 뒤 자동으로 숨는다. 뒤로 가기로도 종료.
 - **권한 최소화**:
   - `INTERNET`, `ACCESS_NETWORK_STATE`, `com.google.android.gms.permission.AD_ID` 만 선언.
   - **`CAMERA` 권한 없음** — `CameraManager.setTorchMode` / `turnOnTorchWithStrengthLevel` 은 Android 6(API 23)+ 에서 `CAMERA` 권한 없이 동작한다. 따라서 권한 팝업이 뜨지 않는다.
@@ -40,6 +40,13 @@
   - 카메라 비활성/차단/기타 오류도 각각 한국어 문구로 표시.
 
 ## 변경 이력
+
+- **1.0.3 (versionCode 4)**: 주광색/따뜻한 노란기 제거 — 전체 UI를 백색(순백·쿨화이트) 테마로 교체.
+  - `colors.xml`: `bg_top` `#FFFFFCF3`→`#FFFFFFFF`, `bg_bottom` `#FFFFEBC2`→`#FFDDE6F1`, `accent` `#FFFFB300`→`#FF334155`, `status_on` `#FFB45309`→`#FF2563EB`, `card_stroke` `#FFF3E2BF`→`#FFDDE4EE`, `chip_bg` `#FFFFF8E8`→`#FFF3F6FA`, `chip_stroke` `#FFE9D9B5`→`#FFD7DFEA`, `on_tint` `#FFFFD27A`→`#FFFFFFFF`, `light_pill_selected` `#FFFFC233`→`#FFFFFFFF`.
+  - `ScreenLightActivity`: 따뜻한 흰색(`#FFF4DC`) 모드·버튼 제거, 화면 조명은 항상 순백색(`#FFFFFF`).
+  - `PowerButtonView`: 켜짐 앰버(`#FFE066`/`#FF9500`)·노란 빛무리 → 순백색 원판(`#FFFFFF`/`#E2EAF4`) + 짙은 아이콘 + 쿨화이트 빛무리.
+  - 아이콘·스플래시(`ic_header_flashlight`, `ic_launcher_background/foreground`, `bg_icon_circle`), 밝기 슬라이더 트랙, 선택 칩 글자색을 흰색/쿨그레이 톤으로 교체. 레거시 런처 PNG도 같은 디자인으로 재생성.
+  - 광고 ID·권한(`CAMERA`/`BILLING` 없음)·인셋 여백·최대 밝기 기본 동작은 변경 없음.
 
 - **1.0.2 (versionCode 3)**: 상단 상태바·디스플레이 컷아웃, 하단 내비게이션 바 인셋 수정.
   - 원인: targetSdk 36(Android 15/16) edge-to-edge 강제 환경에서 `MainActivity`에 시스템 인셋 패딩이 없어 헤더(아이콘·제목)가 상태바와, 하단 문구가 내비게이션 바와 겹쳤음.

@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_top">#FFFFFCF3</color>
-    <color name="bg_bottom">#FFFFEBC2</color>
+    <color name="bg_top">#FFFFFFFF</color>
+    <color name="bg_bottom">#FFDDE6F1</color>
     <color name="text_primary">#FF1E2633</color>
     <color name="text_secondary">#FF667085</color>
-    <color name="accent">#FFFFB300</color>
-    <color name="status_on">#FFB45309</color>
+    <color name="accent">#FF334155</color>
+    <color name="status_on">#FF2563EB</color>
     <color name="error">#FFD92D20</color>
     <color name="card">#FFFFFFFF</color>
-    <color name="card_stroke">#FFF3E2BF</color>
-    <color name="chip_bg">#FFFFF8E8</color>
-    <color name="chip_stroke">#FFE9D9B5</color>
+    <color name="card_stroke">#FFDDE4EE</color>
+    <color name="chip_bg">#FFF3F6FA</color>
+    <color name="chip_stroke">#FFD7DFEA</color>
     <color name="chip_text">#FF4A5263</color>
-    <color name="on_tint">#FFFFD27A</color>
+    <color name="on_tint">#FFFFFFFF</color>
     <color name="light_controls_bg">#CC1F2633</color>
     <color name="light_pill_bg">#33FFFFFF</color>
-    <color name="light_pill_selected">#FFFFC233</color>
+    <color name="light_pill_selected">#FFFFFFFF</color>
     <color name="light_text">#FFFFFFFF</color>
     <color name="light_text_selected">#FF1F2633</color>
 </resources>
