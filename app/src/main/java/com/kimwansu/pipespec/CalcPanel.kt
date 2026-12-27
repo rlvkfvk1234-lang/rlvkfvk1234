@@ -144,7 +144,7 @@ class CalcPanel(private val act: AppCompatActivity, private val container: Linea
     private fun descView(t: String): TextView = TextView(act).apply {
         text = t
         textSize = 12f
-        lineSpacingExtra = px(2f).toFloat()
+        setLineSpacing(px(2f).toFloat(), 1f)
         setTextColor(color(R.color.text_secondary))
         setPadding(0, px(3f), 0, px(2f))
     }
@@ -160,13 +160,13 @@ class CalcPanel(private val act: AppCompatActivity, private val container: Linea
     private fun noticeView(t: String): TextView = TextView(act).apply {
         text = t
         textSize = 12.5f
-        lineSpacingExtra = px(2f).toFloat()
+        setLineSpacing(px(2f).toFloat(), 1f)
         setTextColor(color(R.color.warn_text))
         setBackgroundResource(R.drawable.bg_warn)
         setPadding(px(10f), px(8f), px(10f), px(8f))
     }
 
-    private fun chipRow(labels: List<String>, isSelected: (Int) -> Boolean, onPick: (Int) -> Unit): HorizontalScrollView {
+    private fun chipRow(labels: List<String>, isChosen: (Int) -> Boolean, onPick: (Int) -> Unit): HorizontalScrollView {
         val sv = HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false }
         val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         labels.forEachIndexed { i, s ->
@@ -176,7 +176,7 @@ class CalcPanel(private val act: AppCompatActivity, private val container: Linea
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                isSelected = isSelected(i)
+                isSelected = isChosen(i)
                 setTextColor(ContextCompat.getColorStateList(act, R.color.sel_chip_text))
                 setBackgroundResource(R.drawable.bg_chip)
                 setPadding(px(12f), 0, px(12f), 0)
@@ -781,7 +781,11 @@ class CalcPanel(private val act: AppCompatActivity, private val container: Linea
         val od = insOd.trim().toDoubleOrNull()
         val th = insThick.trim().toDoubleOrNull()
         val len = insLen.trim().toDoubleOrNull()
-        val r = if (od != null && th != null && len != null) CalcLogic.insulation(od, th, len) else null
+        if (od == null || th == null || len == null) {
+            box.addView(descView("외경·보온재 두께·길이를 0보다 큰 값으로 입력하세요."))
+            return
+        }
+        val r = CalcLogic.insulation(od, th, len)
         if (r == null) {
             box.addView(descView("외경·보온재 두께·길이를 0보다 큰 값으로 입력하세요."))
             return
