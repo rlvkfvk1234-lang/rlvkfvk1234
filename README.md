@@ -1,10 +1,13 @@
-# 배관 규격 — Android (1.0.3)
+# 배관 규격 — Android (1.0.4)
 
 `pipespec-android` 브랜치입니다. 브랜치 루트가 곧 안드로이드 프로젝트입니다.
 
 - **앱 이름**: 배관 규격
 - **패키지**: `com.kimwansu.pipespec`
-- **버전**: versionCode `4` / versionName `1.0.3`
+- **버전**: versionCode `5` / versionName `1.0.4`
+- **언어**: 한국어 / English / हिन्दी (첫 실행 시 기기 언어 자동 감지 + 상단 🌐 버튼 수동 전환)
+- **규격**: JIS/KS + ASME/ANSI (`assets/pipespec_data.json` 무수정 + `assets/asme_data.json` 신규)
+- **단위**: mm·kg ↔ in·lb 토글 (English 기본 in·lb, 한/힌디 기본 mm·kg)
 - **minSdk 24 / targetSdk 36 / compileSdk 36** (Kotlin 1.9.24 + AGP 8.5.2 + Gradle 8.7)
 - **오프라인 즉시 조회 · 로그인 없음 · BILLING 권한 없음**
 - **광고**: 하단 고정 AdMob 적응형 배너 (실제 ID 적용 — `app/src/main/res/values/strings.xml` 상단 두 줄)
