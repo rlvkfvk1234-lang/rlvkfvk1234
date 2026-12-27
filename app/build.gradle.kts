@@ -32,6 +32,13 @@ android {
         checkReleaseBuilds = true
         warningsAsErrors = false
     }
+    // 1.0.4: 앱 안에서 한국어·English·हिन्दी 를 바로 바꾸므로 Play App Bundle 언어 분할을 끈다.
+    // (분할을 켜면 기기 언어 리소스만 내려받아 수동 전환 시 다른 언어가 빠진다)
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 // CI 가 `gradle bundleRelease assembleDebug` 를 실행할 때도 lintRelease 가 먼저 돌아
