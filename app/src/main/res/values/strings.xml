@@ -16,6 +16,10 @@
     <string name="tab_fitting">이음쇠</string>
     <string name="tab_flange">플랜지</string>
 
+    <!-- 1.0.3: 모드 전환 (규격 조회 ↔ 현장 계산기) -->
+    <string name="mode_lookup">📘 규격 조회</string>
+    <string name="mode_calc">🧮 현장 계산기</string>
+
     <string name="search_hint">검색</string>
     <string name="prev_size_desc">작은 호칭</string>
     <string name="next_size_desc">큰 호칭</string>

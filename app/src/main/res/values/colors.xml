@@ -13,4 +13,9 @@
     <color name="fav_color">#FFF59E0B</color>
     <color name="warn_bg">#FFFFF4E5</color>
     <color name="warn_text">#FF8A4B00</color>
+    <!-- 1.0.3 계산기 상태 배지 -->
+    <color name="ok_bg">#FFE7F6EC</color>
+    <color name="ok_text">#FF146C2E</color>
+    <color name="danger_bg">#FFFDECEC</color>
+    <color name="danger_text">#FFB3261E</color>
 </resources>

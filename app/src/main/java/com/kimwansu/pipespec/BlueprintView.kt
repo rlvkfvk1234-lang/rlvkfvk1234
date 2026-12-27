@@ -31,7 +31,8 @@ class BlueprintView @JvmOverloads constructor(
     enum class DiagramMode {
         NONE, PIPE, ELBOW90, ELBOW45, ELBOW180, TEE, REDUCER_CONC, REDUCER_ECC,
         CAP, FLANGE, PVC_ELBOW90, PVC_ELBOW45, PVC_TEE, PVC_SOCKET,
-        SW_ELBOW90, SW_ELBOW45, SW_TEE, SW_SOCKET
+        SW_ELBOW90, SW_ELBOW45, SW_TEE, SW_SOCKET,
+        OFFSET
     }
 
     /**
@@ -50,6 +51,7 @@ class BlueprintView @JvmOverloads constructor(
      *  SW_ELBOW90/45 : d1=소켓외경 O, d2=소켓내경 S, a=G/H, b=소켓깊이(최소), c=카탈로그 중심~끝 L, rMm
      *  SW_TEE        : d1=소켓외경 O, d2=소켓내경 S, a=G, b=소켓깊이, c=L
      *  SW_SOCKET     : d1=외경 O, d2=소켓내경 S, a=전장 L, b=소켓깊이(최소), c=바닥간거리 E
+     *  OFFSET        : a=엘보 각도(°), b=단차 S(mm), c=대각 중심~중심 D(mm), d1=엘보 중심~끝 H(mm), d2=절단 길이(mm), note=하단 설명
      */
     data class Diagram(
         val mode: DiagramMode = DiagramMode.NONE,
@@ -164,6 +166,7 @@ class BlueprintView @JvmOverloads constructor(
             DiagramMode.FLANGE -> drawFlange(canvas, d.d1, d.d2, d.d3, d.h, d.t, d.n)
             DiagramMode.PVC_SOCKET -> drawStraightSocket(canvas, d.d1, d.d2, d.a, d.b, d.e, true)
             DiagramMode.SW_SOCKET -> drawStraightSocket(canvas, d.d1, d.d2, d.a, d.b, d.c, false)
+            DiagramMode.OFFSET -> drawOffset(canvas, d)
         }
         canvas.restore()
     }
@@ -266,8 +269,28 @@ class BlueprintView @JvmOverloads constructor(
 
         // 외경 OD
         dimH(c, cx - rO, cx + rO, 92f, "ØOD ${fmt(od)}", cy, cy)
-        // 내경 ID
-        dimH(c, cx - rI, cx + rI, 205f, "ØID ${fmt(id)}", cy, cy)
+        // 내경 ID — 지름 치수선을 원의 수평 지름 위에 두고, 라벨은 파란 원(내경) 안쪽에
+        // 들어가도록 원 크기 대비 글자 크기를 자동 축소한다. (1.0.3: 원 테두리 겹침 0건)
+        val idLabel = "ØID ${fmt(id)}"
+        val baseTs = pTextDim.textSize
+        val topGap = 18f
+        val haloPad = 6f
+        var ts = baseTs
+        var guard = 0
+        while (guard < 60) {
+            val halfW = pTextDim.measureText(idLabel) * (ts / baseTs) / 2f
+            val topDy = topGap + 0.82f * ts + haloPad
+            val need = sqrt(halfW * halfW + topDy * topDy)
+            if (need <= rI - haloPad || ts <= 20f) break
+            ts = maxOf(20f, ts * 0.92f)
+            guard++
+        }
+        c.drawLine(cx - rI, cy, cx + rI, cy, pDim)
+        arrow(c, cx - rI, cy, 180f)
+        arrow(c, cx + rI, cy, 0f)
+        pTextDim.textSize = ts
+        text(c, idLabel, cx, cy - topGap, pTextDim)
+        pTextDim.textSize = baseTs
         // 두께 t
         dimSmallH(c, cx + rI, cx + rO, 505f, "t ${fmt(t)}")
 
@@ -642,6 +665,134 @@ class BlueprintView @JvmOverloads constructor(
             val gx1 = x1 + depPx
             val gx2 = x2 - depPx
             dimH(c, gx1, gx2, bot + 72f, "${if (isPvc) "Z" else "E"} ${fmt(gapOrE)}", dBot, dBot, textAbove = false)
+        }
+    }
+
+    // ================================================================ 10. 오프셋 (엘보 2개 + 절단 파이프)
+    private fun drawOffset(c: Canvas, d: Diagram) {
+        val angle = d.a
+        val sMm = d.b
+        val dMm = d.c
+        val hMm = d.d1
+        val cutMm = d.d2
+        if (angle <= 1.0 || angle > 90.0001 || sMm <= 0.0 || dMm <= 0.0 || hMm <= 0.0 || cutMm <= 0.0) return
+        val th = Math.toRadians(angle)
+        val sinT = sin(th)
+        val cosT = cos(th)
+        val halfTan = Math.tan(Math.toRadians(angle / 2.0))
+        if (halfTan <= 1e-6 || sinT <= 1e-6) return
+
+        val runMm = if (angle > 89.5) 0.0 else sMm * cosT / sinT
+        var scale = minOf(285.0 / sMm, 430.0 / (2.0 * hMm))
+        if (runMm > 1e-6) scale = minOf(scale, 400.0 / runMm)
+        if (scale <= 0.0) return
+
+        val risePx = (sMm * scale).toFloat()
+        val runPx = (runMm * scale).toFloat()
+        val hPx = (hMm * scale).toFloat()
+        val rPx = (hPx / halfTan).toFloat()
+        if (rPx < 2f) return
+
+        val leftX = 70f
+        val rightX = 890f
+        val seg = (rightX - leftX - runPx) / 2f
+        val x1 = leftX + seg
+        val x2 = x1 + runPx
+        val yLow = 620f
+        val yHigh = yLow - risePx
+
+        val dx = x2 - x1
+        val dy = yHigh - yLow
+        val len = sqrt(dx * dx + dy * dy)
+        if (len < 4f) return
+        val ux = dx / len
+        val uy = dy / len
+
+        // 엘보 1: 아래 수평(−1,0) → 대각 u
+        val t1ax = x1 - hPx; val t1ay = yLow
+        val t1bx = x1 + ux * hPx; val t1by = yLow + uy * hPx
+        val b1len = sqrt((ux - 1f) * (ux - 1f) + uy * uy)
+        if (b1len < 1e-4f) return
+        val c1d = rPx / cos(Math.toRadians(angle / 2.0)).toFloat()
+        val c1x = x1 + (ux - 1f) / b1len * c1d
+        val c1y = yLow + uy / b1len * c1d
+        val a1 = Math.toDegrees(Math.atan2((t1ay - c1y).toDouble(), (t1ax - c1x).toDouble())).toFloat()
+
+        // 엘보 2: 대각 u → 위 수평(1,0)
+        val t2ax = x2 - ux * hPx; val t2ay = yHigh - uy * hPx
+        val t2bx = x2 + hPx
+        val b2len = sqrt((1f - ux) * (1f - ux) + uy * uy)
+        if (b2len < 1e-4f) return
+        val c2x = x2 + (1f - ux) / b2len * c1d
+        val c2y = yHigh + (-uy) / b2len * c1d
+        val a2 = Math.toDegrees(Math.atan2((t2ay - c2y).toDouble(), (t2ax - c2x).toDouble())).toFloat()
+
+        val path = Path()
+        path.moveTo(leftX, yLow)
+        path.lineTo(t1ax, t1ay)
+        path.arcTo(RectF(c1x - rPx, c1y - rPx, c1x + rPx, c1y + rPx), a1, -angle.toFloat(), false)
+        path.lineTo(t2ax, t2ay)
+        path.arcTo(RectF(c2x - rPx, c2y - rPx, c2x + rPx, c2y + rPx), a2, angle.toFloat(), false)
+        path.lineTo(rightX, yHigh)
+
+        val pBandOut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF0B4FB3.toInt(); style = Paint.Style.STROKE; strokeWidth = 46f
+            strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.BUTT
+        }
+        val pBandIn = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFDCEBFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 36f
+            strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.BUTT
+        }
+        c.drawPath(path, pBandOut)
+        c.drawPath(path, pBandIn)
+
+        // 실제 절단 파이프 구간 강조 (엘보 1 끝 ~ 엘보 2 시작)
+        val pCut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFE2A0.toInt(); style = Paint.Style.STROKE; strokeWidth = 24f; strokeCap = Paint.Cap.BUTT
+        }
+        c.drawLine(t1bx, t1by, t2ax, t2ay, pCut)
+        // 중심선
+        c.drawPath(path, pCenter)
+
+        // 법선 (대각 오른쪽 아래)
+        val nx = -uy
+        val ny = ux
+        val angDeg = Math.toDegrees(Math.atan2(uy.toDouble(), ux.toDouble())).toFloat()
+
+        // D (대각 중심~중심)
+        val off = 62f
+        val p1dx = x1 + nx * off; val p1dy = yLow + ny * off
+        val p2dx = x2 + nx * off; val p2dy = yHigh + ny * off
+        c.drawLine(x1, yLow, p1dx + nx * 12f, p1dy + ny * 12f, pExt)
+        c.drawLine(x2, yHigh, p2dx + nx * 12f, p2dy + ny * 12f, pExt)
+        c.drawLine(p1dx, p1dy, p2dx, p2dy, pDim)
+        arrow(c, p1dx, p1dy, angDeg + 180f)
+        arrow(c, p2dx, p2dy, angDeg)
+        text(c, "D ${fmt(dMm)}", (p1dx + p2dx) / 2f + nx * 36f, (p1dy + p2dy) / 2f + ny * 36f, pTextDim, Paint.Align.CENTER, angDeg)
+
+        // 절단 길이 라벨 (대각 안쪽)
+        text(c, "절단 ${fmt(cutMm)}", (t1bx + t2ax) / 2f - nx * 48f, (t1by + t2ay) / 2f - ny * 48f, pTextDim, Paint.Align.CENTER, angDeg)
+
+        // H (엘보 중심~끝)
+        text(c, "H ${fmt(hMm)}", t1ax, yLow + 56f, pTextSmall)
+        text(c, "H ${fmt(hMm)}", t2bx, yHigh - 38f, pTextSmall)
+
+        // S (단차) — 오른쪽 수직 치수
+        val sDimX = 936f
+        c.drawLine(x2, yLow, sDimX + 12f, yLow, pExt)
+        c.drawLine(rightX, yHigh, sDimX + 12f, yHigh, pExt)
+        c.drawLine(sDimX, yHigh, sDimX, yLow, pDim)
+        arrow(c, sDimX, yHigh, -90f)
+        arrow(c, sDimX, yLow, 90f)
+        text(c, "S ${fmt(sMm)}", sDimX - 14f, (yHigh + yLow) / 2f, pTextDim, Paint.Align.CENTER, -90f)
+
+        // 하단 설명 (길면 자동 축소)
+        if (d.note.isNotEmpty()) {
+            val base = pTextSmall.textSize
+            val w = pTextSmall.measureText(d.note)
+            if (w > 940f) pTextSmall.textSize = base * 940f / w
+            text(c, d.note, 500f, 738f, pTextSmall)
+            pTextSmall.textSize = base
         }
     }
 

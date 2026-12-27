@@ -77,6 +77,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var infoSource: TextView
     private lateinit var adContainer: LinearLayout
     private lateinit var adFrame: FrameLayout
+    // 1.0.3: 상단 모드 전환 (규격 조회 ↔ 현장 계산기)
+    private lateinit var tabBar: LinearLayout
+    private lateinit var modeLookup: TextView
+    private lateinit var modeCalc: TextView
+    private lateinit var calcScroll: ScrollView
+    private lateinit var calcContent: LinearLayout
+    private lateinit var calcPanel: CalcPanel
 
     private lateinit var prefs: SharedPreferences
 
@@ -117,6 +124,8 @@ class MainActivity : AppCompatActivity() {
         setupSearch()
         setupFavoritesButton()
         setupUboltButton()
+        calcPanel = CalcPanel(this, calcContent)
+        setupModeBar()
         loadBannerAd()
         refresh()
     }
@@ -153,6 +162,33 @@ class MainActivity : AppCompatActivity() {
         infoSource = findViewById(R.id.infoSource)
         adContainer = findViewById(R.id.adContainer)
         adFrame = findViewById(R.id.adFrame)
+        tabBar = findViewById(R.id.tabBar)
+        modeLookup = findViewById(R.id.modeLookup)
+        modeCalc = findViewById(R.id.modeCalc)
+        calcScroll = findViewById(R.id.calcScroll)
+        calcContent = findViewById(R.id.calcContent)
+    }
+
+    // ================================================================ 모드 전환 (규격 조회 / 현장 계산기)
+    private fun setupModeBar() {
+        modeLookup.setOnClickListener { switchMode(false) }
+        modeCalc.setOnClickListener { switchMode(true) }
+        switchMode(false)
+    }
+
+    private fun switchMode(calc: Boolean) {
+        modeLookup.isSelected = !calc
+        modeCalc.isSelected = calc
+        if (calc) {
+            tabBar.visibility = View.GONE
+            scroll.visibility = View.GONE
+            calcScroll.visibility = View.VISIBLE
+            calcScroll.scrollTo(0, 0)
+        } else {
+            tabBar.visibility = View.VISIBLE
+            scroll.visibility = View.VISIBLE
+            calcScroll.visibility = View.GONE
+        }
     }
 
     private fun setupInsets() {
