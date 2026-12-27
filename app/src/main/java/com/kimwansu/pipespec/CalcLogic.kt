@@ -101,7 +101,7 @@ object CalcLogic {
 
     /** 비중 ρ (g/cm³) — 탄소강 7.85, SUS304 7.93, SUS316 7.98 */
     val materials: List<Material> = listOf(
-        Material("탄소강 CS", 7.85),
+        Material("CS", 7.85),
         Material("SUS304", 7.93),
         Material("SUS316", 7.98)
     )
@@ -210,6 +210,57 @@ object CalcLogic {
         val insVol = (PI / 4.0) * (d * d - pipeOd * pipeOd) / 1.0e6 * lengthM
         val outerVol = (PI / 4.0) * (d / 1000.0) * (d / 1000.0) * lengthM
         return InsulationResult(d, area, insVol, outerVol)
+    }
+
+    // ============================================================ 1.0.4 ASME 연동 (B16.9 엘보)
+    /**
+     * ASME B16.9 엘보 중심~끝 H(mm). npsIdx = AsmeRepository.npsList 인덱스.
+     *  - 90° → 90° LR(A) 또는 90° SR(A) 표값
+     *  - 45° → 45° LR(B) 표값 (B16.9에는 45° 숏 엘보가 없다 → null)
+     *  - 임의 각도 → R·tan(θ/2), R은 90° 중심~끝 표값 (LR = 1.5·NPS)
+     */
+    fun elbowCenterToEndAsme(npsIdx: Int, angleDeg: Double, longType: Boolean): Double? {
+        val e = AsmeRepository.elbows.getOrNull(npsIdx) ?: return null
+        val r90 = if (longType) e.lr90Mm else e.sr90Mm
+        return when {
+            abs(angleDeg - 45.0) < 1e-6 -> if (longType) e.lr45Mm else null
+            abs(angleDeg - 90.0) < 1e-6 -> r90
+            angleDeg >= OFFSET_ANGLE_MIN && angleDeg <= OFFSET_ANGLE_MAX && r90 != null ->
+                r90 * tan(Math.toRadians(angleDeg / 2.0))
+            else -> null
+        }
+    }
+
+    /** ASME B16.9 오프셋 계산 — JIS offset() 과 같은 공식, 엘보 표만 ASME. */
+    fun offsetAsme(npsIdx: Int, angleDeg: Double, longType: Boolean, inputIsOffset: Boolean, inputMm: Double): OffsetResult? {
+        if (inputMm <= 0.0 || angleDeg < OFFSET_ANGLE_MIN || angleDeg > OFFSET_ANGLE_MAX) return null
+        val h = elbowCenterToEndAsme(npsIdx, angleDeg, longType) ?: return null
+        val rad = Math.toRadians(angleDeg)
+        val offsetS: Double
+        val diagD: Double
+        if (inputIsOffset) {
+            offsetS = inputMm
+            diagD = inputMm / sin(rad)
+        } else {
+            diagD = inputMm
+            offsetS = inputMm * sin(rad)
+        }
+        return OffsetResult(angleDeg, h, offsetS, diagD, 2.0 * h, diagD - 2.0 * h)
+    }
+
+    /** NPS 문자열("1-1/4", "1/2", "4") → 인치 값 (1.25, 0.5, 4.0) */
+    fun npsInch(nps: String): Double? {
+        val s = nps.trim().removeSuffix("\"")
+        if (s.isEmpty()) return null
+        return try {
+            if (s.contains("-")) {
+                val p = s.split("-")
+                if (p.size != 2) return null
+                p[0].toDouble() + (fracOrNum(p[1]) ?: return null)
+            } else fracOrNum(s)
+        } catch (_: NumberFormatException) {
+            null
+        }
     }
 
     // ============================================================ 표시용 숫자 포맷

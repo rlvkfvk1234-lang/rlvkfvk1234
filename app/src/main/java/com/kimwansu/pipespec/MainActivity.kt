@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -32,7 +33,6 @@ import com.kimwansu.pipespec.BlueprintView.DiagramMode
 import com.kimwansu.pipespec.BlueprintView.Companion.fmt
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -43,15 +43,24 @@ class MainActivity : AppCompatActivity() {
         const val TAB_FLANGE = 3
         const val PREFS = "pipespec_prefs"
         const val KEY_FAVS = "favs"
+        const val KEY_LANG = "lang"
+        const val KEY_METRIC = "metric"
+        const val KEY_STD = "standard"
     }
 
     // ---- Views
     private lateinit var root: LinearLayout
+    private lateinit var headerTitle: TextView
+    private lateinit var headerTagline: TextView
+    private lateinit var langBtn: TextView
+    private lateinit var unitBtn: TextView
     private lateinit var tabPipe: TextView
     private lateinit var tabElbow: TextView
     private lateinit var tabFitting: TextView
     private lateinit var tabFlange: TextView
     private lateinit var scroll: ScrollView
+    private lateinit var stdScroll: HorizontalScrollView
+    private lateinit var stdChips: LinearLayout
     private lateinit var groupScroll: HorizontalScrollView
     private lateinit var groupChips: LinearLayout
     private lateinit var optionScroll: HorizontalScrollView
@@ -70,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawTitle: TextView
     private lateinit var btnFav: TextView
     private lateinit var blueprint: BlueprintView
+    private lateinit var infoTitleView: TextView
     private lateinit var infoRows: LinearLayout
     private lateinit var btnUbolt: TextView
     private lateinit var uboltCard: LinearLayout
@@ -87,7 +97,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
 
-    // ---- State
+    // ---- State (JIS/KS)
     private var tab = TAB_PIPE
     private var pipeGroup = "SPPG"          // SPPG | STPG | STS | PVC
     private var sppStd = "KS D 3507"        // KS D 3507 | JIS G 3452
@@ -108,35 +118,63 @@ class MainActivity : AppCompatActivity() {
     private var sizeQuery = ""
     private var uboltVisible = false
 
+    // ---- State (ASME/ANSI, 1.0.4)
+    private var standard = "JIS"            // JIS | ASME
+    private var asmeSize = 3                // NPS 인덱스 (기본 NPS 4)
+    private var asmeGroup = "CS"            // CS (B36.10M) | SS (B36.19M)
+    private var asmeCsSch = "Sch 40"
+    private var asmeSsSch = "Sch 10S"
+    private var asmeFlangeClass = "150"     // 150 | 300
+
     private val dp: Float get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        Loc.init(applicationContext)
         PipeRepository.load(this)
+        AsmeRepository.load(this)
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+
+        // 언어: 저장된 수동 선택 > 기기 시스템 언어 자동 감지 (hi* → hi, ko* → ko, 그 외 → en)
+        val savedLang = prefs.getString(KEY_LANG, null)
+        val lang = if (savedLang != null) Loc.normalize(savedLang) else Loc.detect(Locale.getDefault())
+        Loc.set(lang)
+        standard = prefs.getString(KEY_STD, if (lang == Loc.EN) "ASME" else "JIS") ?: "JIS"
+        if (standard != "ASME") standard = "JIS"
+        AppState.standard = standard
+        AppState.metric = prefs.getBoolean(KEY_METRIC, lang != Loc.EN)
 
         bindViews()
         setupInsets()
+        setupHeader()
+        setupStdChips()
         setupTabs()
         setupNav()
         setupSearch()
         setupFavoritesButton()
         setupUboltButton()
-        calcPanel = CalcPanel(this, calcContent)
+        calcPanel = CalcPanel(this, calcContent) { syncStandardFromCalc() }
         setupModeBar()
+        applyStaticTexts()
         loadBannerAd()
         refresh()
     }
 
     private fun bindViews() {
         root = findViewById(R.id.root)
+        headerTitle = findViewById(R.id.headerTitle)
+        headerTagline = findViewById(R.id.headerTagline)
+        langBtn = findViewById(R.id.langBtn)
+        unitBtn = findViewById(R.id.unitBtn)
         tabPipe = findViewById(R.id.tabPipe)
         tabElbow = findViewById(R.id.tabElbow)
         tabFitting = findViewById(R.id.tabFitting)
         tabFlange = findViewById(R.id.tabFlange)
         scroll = findViewById(R.id.scroll)
+        stdScroll = findViewById(R.id.stdScroll)
+        stdChips = findViewById(R.id.stdChips)
         groupScroll = findViewById(R.id.groupScroll)
         groupChips = findViewById(R.id.groupChips)
         optionScroll = findViewById(R.id.optionScroll)
@@ -155,6 +193,7 @@ class MainActivity : AppCompatActivity() {
         drawTitle = findViewById(R.id.drawTitle)
         btnFav = findViewById(R.id.btnFav)
         blueprint = findViewById(R.id.blueprint)
+        infoTitleView = findViewById(R.id.infoTitle)
         infoRows = findViewById(R.id.infoRows)
         btnUbolt = findViewById(R.id.btnUbolt)
         uboltCard = findViewById(R.id.uboltCard)
@@ -169,6 +208,103 @@ class MainActivity : AppCompatActivity() {
         calcContent = findViewById(R.id.calcContent)
     }
 
+    /** 계산기 화면에서 JIS/ASME 칩을 바꿨을 때 규격 조회 화면의 상태를 맞춘다. */
+    private fun syncStandardFromCalc() {
+        standard = AppState.standard
+        prefs.edit().putString(KEY_STD, standard).apply()
+        ensureValidState()
+        if (::headerTitle.isInitialized) refresh()
+    }
+
+    // ================================================================ 언어 · 단위 (1.0.4)
+    private fun setupHeader() {
+        langBtn.setOnClickListener { showLangMenu() }
+        unitBtn.setOnClickListener {
+            val next = !AppState.metric
+            AppState.metric = next
+            prefs.edit().putBoolean(KEY_METRIC, next).apply()
+            applyStaticTexts()
+            refresh()
+            calcPanel.onUnitChanged()
+        }
+    }
+
+    private fun showLangMenu() {
+        val popup = PopupMenu(this, langBtn)
+        popup.menu.add(0, 1, 0, Loc.s(R.string.lang_ko))
+        popup.menu.add(0, 2, 1, Loc.s(R.string.lang_en))
+        popup.menu.add(0, 3, 2, Loc.s(R.string.lang_hi))
+        popup.setOnMenuItemClickListener { item ->
+            val lang = when (item.itemId) {
+                1 -> Loc.KO
+                2 -> Loc.EN
+                else -> Loc.HI
+            }
+            if (lang != AppState.lang) applyLanguage(lang)
+            true
+        }
+        popup.show()
+    }
+
+    /** 수동 언어 전환 — 앱을 다시 시작하지 않고 문자열·단위·규격 기본값을 즉시 바꾼다. */
+    private fun applyLanguage(lang: String) {
+        Loc.set(lang)
+        prefs.edit().putString(KEY_LANG, lang).apply()
+        // 언어 기본값: English → ASME/ANSI + in·lb, 한국어·हिन्दी → JIS/KS + mm·kg
+        val defStd = if (lang == Loc.EN) "ASME" else "JIS"
+        standard = defStd
+        AppState.standard = defStd
+        AppState.metric = lang != Loc.EN
+        prefs.edit().putString(KEY_STD, standard).putBoolean(KEY_METRIC, AppState.metric).apply()
+        sizeQuery = ""
+        sizeSearch.setText("")
+        applyStaticTexts()
+        switchMode(calcScroll.visibility == View.VISIBLE)
+        refresh()
+        calcPanel.rebuildAll()
+    }
+
+    private fun applyStaticTexts() {
+        headerTitle.text = Loc.s(R.string.app_name)
+        headerTagline.text = Loc.s(R.string.app_tagline)
+        langBtn.text = when (AppState.lang) {
+            Loc.EN -> Loc.s(R.string.lang_btn_en)
+            Loc.HI -> Loc.s(R.string.lang_btn_hi)
+            else -> Loc.s(R.string.lang_btn_ko)
+        }
+        unitBtn.text = Loc.s(if (AppState.metric) R.string.unit_metric else R.string.unit_imperial)
+        modeLookup.text = Loc.s(R.string.mode_lookup)
+        modeCalc.text = Loc.s(R.string.mode_calc)
+        tabPipe.text = Loc.s(R.string.tab_pipe)
+        tabElbow.text = Loc.s(R.string.tab_elbow)
+        tabFitting.text = Loc.s(R.string.tab_fitting)
+        tabFlange.text = Loc.s(R.string.tab_flange)
+        sizeSearch.hint = Loc.s(R.string.search_hint)
+        btnPrev.contentDescription = Loc.s(R.string.prev_size_desc)
+        btnNext.contentDescription = Loc.s(R.string.next_size_desc)
+        infoTitleView.text = Loc.s(R.string.info_title)
+        rebuildStdChips()
+    }
+
+    private fun rebuildStdChips() {
+        val items = listOf(Loc.s(R.string.std_jis) to (standard == "JIS"), Loc.s(R.string.std_asme) to (standard == "ASME"))
+        fillChips(stdChips, items) { idx ->
+            val v = if (idx == 0) "JIS" else "ASME"
+            if (standard != v) {
+                standard = v
+                AppState.standard = v
+                prefs.edit().putString(KEY_STD, v).apply()
+                uboltVisible = false
+                ensureValidState()
+                refresh()
+            }
+        }
+    }
+
+    private fun setupStdChips() {
+        // 칩은 applyStaticTexts() → rebuildStdChips() 에서 채운다.
+    }
+
     // ================================================================ 모드 전환 (규격 조회 / 현장 계산기)
     private fun setupModeBar() {
         modeLookup.setOnClickListener { switchMode(false) }
@@ -181,11 +317,13 @@ class MainActivity : AppCompatActivity() {
         modeCalc.isSelected = calc
         if (calc) {
             tabBar.visibility = View.GONE
+            stdScroll.visibility = View.GONE
             scroll.visibility = View.GONE
             calcScroll.visibility = View.VISIBLE
             calcScroll.scrollTo(0, 0)
         } else {
             tabBar.visibility = View.VISIBLE
+            stdScroll.visibility = View.VISIBLE
             scroll.visibility = View.VISIBLE
             calcScroll.visibility = View.GONE
         }
@@ -223,13 +361,13 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onAdFailedToLoad(error: LoadAdError) {
-                showAdMessage(getString(R.string.ad_failed))
+                showAdMessage(Loc.s(R.string.ad_failed))
             }
         }
         try {
             adView.loadAd(AdRequest.Builder().build())
         } catch (_: Throwable) {
-            showAdMessage(getString(R.string.ad_failed))
+            showAdMessage(Loc.s(R.string.ad_failed))
         }
     }
 
@@ -268,13 +406,20 @@ class MainActivity : AppCompatActivity() {
         btnNext.setOnClickListener { stepSize(+1) }
     }
 
+    private fun selectedSize(): Int = if (standard == "ASME") asmeSize else size
+
+    private fun selectSize(v: Int) {
+        if (standard == "ASME") { asmeSize = v } else { size = v }
+    }
+
     private fun stepSize(dir: Int) {
         val sizes = filteredSizesForChips(currentSizes())
         if (sizes.isEmpty()) return
-        val idx = sizes.indexOf(size).let { if (it < 0) 0 else it }
+        val cur = selectedSize()
+        val idx = sizes.indexOf(cur).let { if (it < 0) 0 else it }
         val next = (idx + dir).coerceIn(0, sizes.size - 1)
-        if (sizes[next] != size) {
-            size = sizes[next]
+        if (sizes[next] != cur) {
+            selectSize(sizes[next])
             refresh()
         }
     }
@@ -292,7 +437,7 @@ class MainActivity : AppCompatActivity() {
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                 val list = filteredSizesForChips(currentSizes())
                 if (list.isNotEmpty()) {
-                    size = list.first()
+                    selectSize(list.first())
                     sizeQuery = ""
                     sizeSearch.setText("")
                     refresh()
@@ -332,6 +477,8 @@ class MainActivity : AppCompatActivity() {
     private fun pvcFittingSizes(): List<Int> = listOf(13, 16, 20, 25, 30, 40, 50, 65, 75, 100, 125, 150)
     private fun swSizes(): List<Int> = PipeRepository.sw.keys.sorted()
 
+    private fun asmeAllIdx(): List<Int> = AsmeRepository.npsList.indices.toList()
+
     private fun pipeAvailableSizes(): List<Int> = when (pipeGroup) {
         "SPPG" -> if (sppStd == "KS D 3507") PipeRepository.spp.keys.sorted() else PipeRepository.sgp.keys.sorted()
         "STPG" -> PipeRepository.stpg[stpgSch]?.keys?.sorted() ?: emptyList()
@@ -344,22 +491,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun currentSizes(): List<Int> = when (tab) {
-        TAB_PIPE -> pipeAvailableSizes()
-        TAB_ELBOW -> when (elbowFamily) {
-            "BW" -> steelSizes()
-            "PVC" -> pvcFittingSizes()
-            else -> swSizes()
+    private fun currentSizes(): List<Int> {
+        if (standard == "ASME") return asmeAllIdx()
+        return when (tab) {
+            TAB_PIPE -> pipeAvailableSizes()
+            TAB_ELBOW -> when (elbowFamily) {
+                "BW" -> steelSizes()
+                "PVC" -> pvcFittingSizes()
+                else -> swSizes()
+            }
+            TAB_FITTING -> when (fitFamily) {
+                "BW" -> steelSizes()
+                "PVC" -> pvcFittingSizes()
+                else -> swSizes()
+            }
+            else -> steelSizes()
         }
-        TAB_FITTING -> when (fitFamily) {
-            "BW" -> steelSizes()
-            "PVC" -> pvcFittingSizes()
-            else -> swSizes()
-        }
-        else -> steelSizes()
     }
 
     private fun isPvcContext(): Boolean {
+        if (standard == "ASME") return false
         return when (tab) {
             TAB_PIPE -> pipeGroup == "PVC"
             TAB_ELBOW -> elbowFamily == "PVC"
@@ -371,6 +522,12 @@ class MainActivity : AppCompatActivity() {
     private fun filteredSizesForChips(all: List<Int>): List<Int> {
         val q = sizeQuery.trim().lowercase(Locale.US).replace(" ", "")
         if (q.isEmpty()) return all
+        if (standard == "ASME") {
+            return all.filter { v ->
+                val nps = AsmeRepository.nps(v).lowercase(Locale.US)
+                nps.contains(q) || (q == "${nps}\"") || (q == "${nps}inch")
+            }
+        }
         return all.filter { a ->
             val b = PipeRepository.steelB(a).lowercase(Locale.US).replace(" ", "")
             a.toString().contains(q) || (b.isNotEmpty() && b.contains(q)) ||
@@ -379,6 +536,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun ensureValidState() {
+        if (standard == "ASME") {
+            if (asmeSize !in asmeAllIdx()) asmeSize = 3.coerceAtMost(AsmeRepository.npsList.size - 1)
+            if (!AsmeRepository.csSchedules.contains(asmeCsSch)) asmeCsSch = AsmeRepository.csSchedules.firstOrNull() ?: "Sch 40"
+            if (!AsmeRepository.ssSchedules.contains(asmeSsSch)) asmeSsSch = AsmeRepository.ssSchedules.firstOrNull() ?: "Sch 10S"
+            if (asmeFlangeClass != "300") asmeFlangeClass = "150"
+            if (tab == TAB_ELBOW && elbowAngle != "45" && elbowAngle != "90") elbowAngle = "90"
+            if (elbowType != "숏") elbowType = "롱"
+            return
+        }
         // 이경티 / 레듀샤 가지·작은쪽 유효성
         if (tab == TAB_FITTING && fitFamily == "BW") {
             if (fitType == "티" && fitSub == "이경") {
@@ -427,17 +593,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun typeLabel(type: String): String =
+        if (type == "숏") Loc.s(R.string.type_short) else Loc.s(R.string.type_long)
+
+    private fun fitTypeLabel(type: String): String = when (type) {
+        "티" -> Loc.s(R.string.fit_tee)
+        "레듀샤" -> Loc.s(R.string.fit_reducer)
+        "캡" -> Loc.s(R.string.fit_cap)
+        else -> Loc.s(R.string.fit_socket)
+    }
+
+    private fun fitSubLabel(sub: String): String = when (sub) {
+        "이경" -> Loc.s(R.string.fit_reducing)
+        "동심" -> Loc.s(R.string.fit_conc)
+        "편심" -> Loc.s(R.string.fit_ecc)
+        else -> Loc.s(R.string.fit_equal)
+    }
+
     private fun rebuildGroupChips() {
-        val items: List<Pair<String, Boolean>> = when (tab) {
-            TAB_PIPE -> listOf(
+        val items: List<Pair<String, Boolean>> = when {
+            standard == "ASME" -> when (tab) {
+                TAB_PIPE -> listOf(
+                    Loc.s(R.string.grp_asme_cs) to (asmeGroup == "CS"),
+                    Loc.s(R.string.grp_asme_ss) to (asmeGroup == "SS")
+                )
+                else -> emptyList()
+            }
+            tab == TAB_PIPE -> listOf(
                 "SPP(SGP)" to (pipeGroup == "SPPG"),
                 "STPG" to (pipeGroup == "STPG"),
-                "STS(스테인리스)" to (pipeGroup == "STS"),
+                Loc.s(R.string.grp_sts) to (pipeGroup == "STS"),
                 "PVC" to (pipeGroup == "PVC")
             )
-            TAB_ELBOW, TAB_FITTING -> {
+            tab == TAB_ELBOW || tab == TAB_FITTING -> {
                 val fam = if (tab == TAB_ELBOW) elbowFamily else fitFamily
-                listOf("강관·STS 맞대기" to (fam == "BW"), "PVC TS" to (fam == "PVC"), "STS 소켓(SW)" to (fam == "SW"))
+                listOf(
+                    Loc.s(R.string.grp_bw) to (fam == "BW"),
+                    Loc.s(R.string.grp_pvcts) to (fam == "PVC"),
+                    Loc.s(R.string.grp_sw) to (fam == "SW")
+                )
             }
             else -> emptyList()
         }
@@ -448,6 +642,16 @@ class MainActivity : AppCompatActivity() {
         }
         groupScroll.visibility = View.VISIBLE
         fillChips(groupChips, items) { idx ->
+            if (standard == "ASME") {
+                if (tab == TAB_PIPE) {
+                    val g = if (idx == 0) "CS" else "SS"
+                    if (asmeGroup != g) {
+                        asmeGroup = g
+                        refresh()
+                    }
+                }
+                return@fillChips
+            }
             if (tab == TAB_PIPE) {
                 val g = listOf("SPPG", "STPG", "STS", "PVC")[idx]
                 if (pipeGroup != g) {
@@ -479,6 +683,10 @@ class MainActivity : AppCompatActivity() {
     private fun rebuildOptionChips() {
         var items: List<Pair<String, Boolean>> = emptyList()
         var onClick: (Int) -> Unit = {}
+        if (standard == "ASME") {
+            rebuildAsmeOptionChips()
+            return
+        }
         when (tab) {
             TAB_PIPE -> when (pipeGroup) {
                 "SPPG" -> {
@@ -527,14 +735,6 @@ class MainActivity : AppCompatActivity() {
                         if (elbowAngle != v) { elbowAngle = v; refresh() }
                     }
                 }
-                "PVC" -> {
-                    val opts = listOf("90°", "45°")
-                    items = opts.map { it to (elbowAngle == it.replace("°", "")) }
-                    onClick = { idx ->
-                        val v = opts[idx].replace("°", "")
-                        if (elbowAngle != v) { elbowAngle = v; refresh() }
-                    }
-                }
                 else -> {
                     val opts = listOf("90°", "45°")
                     items = opts.map { it to (elbowAngle == it.replace("°", "")) }
@@ -547,7 +747,7 @@ class MainActivity : AppCompatActivity() {
             TAB_FITTING -> when (fitFamily) {
                 "BW" -> {
                     val opts = listOf("티", "레듀샤", "캡")
-                    items = opts.map { it to (fitType == it) }
+                    items = opts.map { fitTypeLabel(it) to (fitType == it) }
                     onClick = { idx ->
                         val v = opts[idx]
                         if (fitType != v) {
@@ -557,17 +757,9 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                "PVC" -> {
-                    val opts = listOf("티", "소켓")
-                    items = opts.map { it to (fitType == it) }
-                    onClick = { idx ->
-                        val v = opts[idx]
-                        if (fitType != v) { fitType = v; refresh() }
-                    }
-                }
                 else -> {
                     val opts = listOf("티", "소켓")
-                    items = opts.map { it to (fitType == it) }
+                    items = opts.map { fitTypeLabel(it) to (fitType == it) }
                     onClick = { idx ->
                         val v = opts[idx]
                         if (fitType != v) { fitType = v; refresh() }
@@ -585,8 +777,8 @@ class MainActivity : AppCompatActivity() {
         }
         // 2단 옵션 (롱/숏, 동경/이경, 동심/편심)
         if (tab == TAB_ELBOW && elbowFamily == "BW") {
-            val opts = listOf("롱(Long)", "숏(Short)")
-            items = items + opts.map { it to (elbowType == (if (it.startsWith("롱")) "롱" else "숏")) }
+            val opts = listOf(typeLabel("롱"), typeLabel("숏"))
+            items = items + opts.mapIndexed { i, s -> s to (elbowType == (if (i == 0) "롱" else "숏")) }
             val base = onClick
             onClick = { idx ->
                 if (idx < 3) base(idx) else {
@@ -596,19 +788,65 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (tab == TAB_FITTING && fitFamily == "BW" && (fitType == "티" || fitType == "레듀샤")) {
-            val opts = if (fitType == "티") listOf("동경(Equal)", "이경(Reducing)") else listOf("동심(Concentric)", "편심(Eccentric)")
+            val subKeys = if (fitType == "티") listOf("동경", "이경") else listOf("동심", "편심")
+            val opts = subKeys.map { fitSubLabel(it) }
             val baseLen = items.size
-            items = items + opts.mapIndexed { i, s ->
-                val sel = if (fitType == "티") (fitSub == (if (i == 0) "동경" else "이경")) else (fitSub == (if (i == 0) "동심" else "편심"))
-                s to sel
-            }
+            items = items + opts.mapIndexed { i, s -> s to (fitSub == subKeys[i]) }
             val base = onClick
             onClick = { idx ->
                 if (idx < baseLen) base(idx) else {
-                    val v = if (fitType == "티") { if (idx == baseLen) "동경" else "이경" } else { if (idx == baseLen) "동심" else "편심" }
+                    val v = subKeys[idx - baseLen]
                     if (fitSub != v) { fitSub = v; refresh() }
                 }
             }
+        }
+        if (items.isEmpty()) {
+            optionScroll.visibility = View.GONE
+            optionChips.removeAllViews()
+        } else {
+            optionScroll.visibility = View.VISIBLE
+            fillChips(optionChips, items, onClick)
+        }
+    }
+
+    private fun rebuildAsmeOptionChips() {
+        var items: List<Pair<String, Boolean>> = emptyList()
+        var onClick: (Int) -> Unit = {}
+        when (tab) {
+            TAB_PIPE -> {
+                val opts = if (asmeGroup == "SS") AsmeRepository.ssSchedules else AsmeRepository.csSchedules
+                items = opts.map { it to (if (asmeGroup == "SS") asmeSsSch == it else asmeCsSch == it) }
+                onClick = { idx ->
+                    val v = opts[idx]
+                    if (asmeGroup == "SS") { if (asmeSsSch != v) { asmeSsSch = v; refresh() } }
+                    else { if (asmeCsSch != v) { asmeCsSch = v; refresh() } }
+                }
+            }
+            TAB_ELBOW -> {
+                val angles = listOf("45", "90")
+                items = angles.map { "$it°" to (elbowAngle == it) } + listOf(
+                    typeLabel("롱") to (elbowType == "롱"),
+                    typeLabel("숏") to (elbowType == "숏")
+                )
+                onClick = { idx ->
+                    if (idx < 2) {
+                        val v = angles[idx]
+                        if (elbowAngle != v) { elbowAngle = v; refresh() }
+                    } else {
+                        val v = if (idx == 2) "롱" else "숏"
+                        if (elbowType != v) { elbowType = v; refresh() }
+                    }
+                }
+            }
+            TAB_FLANGE -> {
+                val cls = listOf("150", "300")
+                items = cls.map { Loc.f(R.string.flange_class_n, it) to (asmeFlangeClass == it) }
+                onClick = { idx ->
+                    val v = cls[idx]
+                    if (asmeFlangeClass != v) { asmeFlangeClass = v; refresh() }
+                }
+            }
+            else -> {}
         }
         if (items.isEmpty()) {
             optionScroll.visibility = View.GONE
@@ -623,7 +861,7 @@ class MainActivity : AppCompatActivity() {
         var show = false
         var items: List<Pair<String, Boolean>> = emptyList()
         var onClick: (Int) -> Unit = {}
-        if (tab == TAB_FITTING && fitFamily == "BW") {
+        if (standard == "JIS" && tab == TAB_FITTING && fitFamily == "BW") {
             if (fitType == "티" && fitSub == "이경") {
                 val list = branchesFor(size)
                 if (list.isNotEmpty()) {
@@ -655,24 +893,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun sizeChipLabel(v: Int): String =
+        if (standard == "ASME") "${AsmeRepository.nps(v)}\"" else v.toString()
+
     private fun rebuildSizeChips(available: List<Int>) {
         val list = filteredSizesForChips(available)
         sizeChips.removeAllViews()
-        val pvc = isPvcContext()
-        list.forEach { a ->
-            val label = if (pvc) "$a" else "$a"
-            val chip = makeChip(label, a == size) {
-                if (size != a) {
-                    size = a
+        val sel = selectedSize()
+        list.forEach { v ->
+            val chip = makeChip(sizeChipLabel(v), v == sel) {
+                if (selectedSize() != v) {
+                    selectSize(v)
                     refresh()
                 }
             }
             sizeChips.addView(chip)
         }
-        if (list.contains(size)) {
+        if (list.contains(sel)) {
             // 선택된 칩이 보이도록 스크롤
             sizeScroll.post {
-                val idx = list.indexOf(size)
+                val idx = list.indexOf(sel)
                 val child = sizeChips.getChildAt(idx)
                 if (child != null) sizeScroll.smoothScrollTo(child.left - (80 * dp).toInt(), 0)
             }
@@ -692,13 +932,15 @@ class MainActivity : AppCompatActivity() {
         for (entry in entries) {
             val parts = entry.split("\u0001")
             if (parts.size != 2) continue
-            val label = parts[0]
             val key = parts[1]
+            val label = labelFromKey(key)
             val tv = makeChip("★ $label", false) {
                 applyStateKey(key)
+                AppState.standard = standard
                 uboltVisible = false
                 sizeQuery = ""
                 sizeSearch.setText("")
+                ensureValidState()
                 refresh()
                 scroll.scrollTo(0, 0)
             }
@@ -710,54 +952,92 @@ class MainActivity : AppCompatActivity() {
         val cur = prefs.getStringSet(KEY_FAVS, emptySet()) ?: emptySet()
         val key = stateKey()
         val exists = cur.any { it.endsWith("\u0001$key") }
-        btnFav.text = getString(if (exists) R.string.fav_added else R.string.fav_add)
-        btnFav.contentDescription = getString(if (exists) R.string.fav_remove_desc else R.string.fav_add_desc)
+        btnFav.text = Loc.s(if (exists) R.string.fav_added else R.string.fav_add)
+        btnFav.contentDescription = Loc.s(if (exists) R.string.fav_remove_desc else R.string.fav_add_desc)
     }
 
     // ================================================================ 상태 문자열 (즐겨찾기)
     private fun stateKey(): String = listOf(
         tab, pipeGroup, sppStd, stpgSch, stsSch, pvcType, pvcPn,
         elbowFamily, elbowAngle, elbowType,
-        fitFamily, fitType, fitSub, branchSize, smallSize, flangeK, size
+        fitFamily, fitType, fitSub, branchSize, smallSize, flangeK, size,
+        standard, asmeSize, asmeGroup, asmeCsSch, asmeSsSch, asmeFlangeClass
     ).joinToString("|")
 
     private fun applyStateKey(key: String) {
         val p = key.split("|")
-        if (p.size != 17) return
+        if (p.size < 17) return
         try {
             tab = p[0].toInt(); pipeGroup = p[1]; sppStd = p[2]; stpgSch = p[3]; stsSch = p[4]
             pvcType = p[5]; pvcPn = p[6]; elbowFamily = p[7]; elbowAngle = p[8]; elbowType = p[9]
             fitFamily = p[10]; fitType = p[11]; fitSub = p[12]; branchSize = p[13].toInt()
             smallSize = p[14].toInt(); flangeK = p[15]; size = p[16].toInt()
+            if (p.size >= 23) {
+                standard = if (p[17] == "ASME") "ASME" else "JIS"
+                asmeSize = p[18].toInt(); asmeGroup = p[19]; asmeCsSch = p[20]; asmeSsSch = p[21]; asmeFlangeClass = p[22]
+            } else {
+                standard = "JIS"
+            }
         } catch (_: NumberFormatException) {
             // 무시
         }
     }
 
+    /** 저장된 즐겨찾기 키로 현재 언어의 라벨을 만든다 (1.0.3의 17토큰 키도 그대로 읽는다). */
+    private fun labelFromKey(key: String): String {
+        val snapTab = tab; val snapPipeGroup = pipeGroup; val snapSpp = sppStd; val snapStpg = stpgSch; val snapSts = stsSch
+        val snapPvcType = pvcType; val snapPvcPn = pvcPn; val snapEF = elbowFamily; val snapEA = elbowAngle; val snapET = elbowType
+        val snapFF = fitFamily; val snapFT = fitType; val snapFS = fitSub; val snapBS = branchSize; val snapSS = smallSize
+        val snapFK = flangeK; val snapSize = size; val snapStd = standard; val snapAS = asmeSize; val snapAG = asmeGroup
+        val snapC = asmeCsSch; val snapS = asmeSsSch; val snapFC = asmeFlangeClass
+        applyStateKey(key)
+        val label = stateLabel()
+        tab = snapTab; pipeGroup = snapPipeGroup; sppStd = snapSpp; stpgSch = snapStpg; stsSch = snapSts
+        pvcType = snapPvcType; pvcPn = snapPvcPn; elbowFamily = snapEF; elbowAngle = snapEA; elbowType = snapET
+        fitFamily = snapFF; fitType = snapFT; fitSub = snapFS; branchSize = snapBS; smallSize = snapSS
+        flangeK = snapFK; size = snapSize; standard = snapStd; asmeSize = snapAS; asmeGroup = snapAG
+        asmeCsSch = snapC; asmeSsSch = snapS; asmeFlangeClass = snapFC
+        return label
+    }
+
     private fun stateLabel(): String {
+        if (standard == "ASME") {
+            val nps = AsmeRepository.nps(asmeSize)
+            return when (tab) {
+                TAB_PIPE -> Loc.f(
+                    R.string.fav_pipe_asme,
+                    Loc.s(if (asmeGroup == "SS") R.string.asme_ss_name else R.string.asme_cs_name),
+                    nps, if (asmeGroup == "SS") asmeSsSch else asmeCsSch
+                )
+                TAB_ELBOW -> Loc.f(R.string.fav_elbow_asme, nps, elbowAngle, typeLabel(elbowType))
+                TAB_FITTING -> Loc.f(R.string.fav_fit_asme, nps, Loc.s(R.string.tab_fitting))
+                else -> Loc.f(R.string.fav_flange_asme, asmeFlangeClass, nps)
+            }
+        }
         val sz = if (isPvcContext()) "${size}mm" else "${size}A"
         return when (tab) {
             TAB_PIPE -> when (pipeGroup) {
-                "SPPG" -> "강관 ${if (sppStd == "KS D 3507") "SPP" else "SGP"} $sz"
-                "STPG" -> "강관 STPG $sz $stpgSch"
-                "STS" -> "강관 STS $sz $stsSch"
-                else -> "PVC ${if (pvcType == "VP") "$pvcPn " else "$pvcType "}$sz"
+                "SPPG" -> Loc.f(R.string.fav_pipe_spp, if (sppStd == "KS D 3507") "SPP" else "SGP", sz)
+                "STPG" -> Loc.f(R.string.fav_pipe_stpg, "STPG", sz, stpgSch)
+                "STS" -> Loc.f(R.string.fav_pipe_sts, "STS", sz, stsSch)
+                else -> Loc.f(R.string.fav_pipe_pvc, if (pvcType == "VP") pvcPn else pvcType, sz)
             }
             TAB_ELBOW -> when (elbowFamily) {
-                "BW" -> "엘보 $sz ${elbowAngle}° ${elbowType}"
-                "PVC" -> "PVC 엘보 ${sz} ${elbowAngle}°"
-                else -> "STS 소켓 엘보 $sz ${elbowAngle}°"
+                "BW" -> Loc.f(R.string.fav_elbow, sz, elbowAngle, typeLabel(elbowType))
+                "PVC" -> Loc.f(R.string.fav_elbow_pvc, "${size}", elbowAngle)
+                else -> Loc.f(R.string.fav_elbow_sw, sz, elbowAngle)
             }
             TAB_FITTING -> when (fitFamily) {
                 "BW" -> when (fitType) {
-                    "티" -> if (fitSub == "이경") "이경티 ${size}×${branchSize}A" else "동경티 $sz"
-                    "레듀샤" -> "${fitSub}레듀샤 ${size}×${smallSize}A"
-                    else -> "캡 $sz"
+                    "티" -> if (fitSub == "이경") Loc.f(R.string.fav_fit_tee_red, "${size}", "${branchSize}")
+                    else Loc.f(R.string.fav_fit_tee_eq, sz)
+                    "레듀샤" -> Loc.f(R.string.fav_fit_red, fitSubLabel(fitSub), "${size}", "${smallSize}")
+                    else -> Loc.f(R.string.fav_fit_cap, sz)
                 }
-                "PVC" -> "PVC $fitType ${size}mm"
-                else -> "STS 소켓 $fitType $sz"
+                "PVC" -> Loc.f(R.string.fav_fit_pvc, fitTypeLabel(fitType), "${size}mm")
+                else -> Loc.f(R.string.fav_fit_sw, fitTypeLabel(fitType), sz)
             }
-            else -> "플랜지 ${flangeK} ${size}A"
+            else -> Loc.f(R.string.fav_flange, flangeK, "$size")
         }
     }
 
@@ -767,6 +1047,7 @@ class MainActivity : AppCompatActivity() {
         tabElbow.isSelected = tab == TAB_ELBOW
         tabFitting.isSelected = tab == TAB_FITTING
         tabFlange.isSelected = tab == TAB_FLANGE
+        rebuildStdChips()
 
         ensureValidState()
         rebuildGroupChips()
@@ -777,11 +1058,13 @@ class MainActivity : AppCompatActivity() {
         rebuildSizeChips(available)
         refreshFavorites()
 
-        val pvc = isPvcContext()
-        if (pvc) {
-            sizeLabel.text = "${size} mm"
+        if (standard == "ASME") {
+            val p = AsmeRepository.pipe(asmeSize)
+            if (p != null) sizeLabel.text = Loc.f(R.string.size_label_asme, p.nps, Units.len(p.odMm))
+        } else if (isPvcContext()) {
+            sizeLabel.text = Loc.f(R.string.size_label_mm, "$size")
         } else {
-            sizeLabel.text = "${size}A · ${PipeRepository.steelB(size)}"
+            sizeLabel.text = Loc.f(R.string.size_label_a, "$size", PipeRepository.steelB(size))
         }
 
         val model = buildModel()
@@ -830,7 +1113,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateUboltPanel() {
-        val showButton = tab == TAB_PIPE && pipeGroup != "PVC" && size <= 100 && PipeRepository.ubolts.containsKey(size)
+        val showButton = standard == "JIS" && tab == TAB_PIPE && pipeGroup != "PVC" && size <= 100 && PipeRepository.ubolts.containsKey(size)
         if (!showButton) {
             btnUbolt.visibility = View.GONE
             uboltCard.visibility = View.GONE
@@ -838,7 +1121,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnUbolt.visibility = View.VISIBLE
         btnUbolt.isSelected = uboltVisible
-        btnUbolt.text = getString(if (uboltVisible) R.string.ubolt_hide else R.string.ubolt_show)
+        btnUbolt.text = Loc.s(if (uboltVisible) R.string.ubolt_hide else R.string.ubolt_show)
         if (!uboltVisible) {
             uboltCard.visibility = View.GONE
             return
@@ -847,7 +1130,7 @@ class MainActivity : AppCompatActivity() {
         uboltCard.visibility = View.VISIBLE
         uboltRows.removeAllViews()
         val header = TextView(this).apply {
-            text = "SPS U볼트 규격(참고) · ${size}A (관 외경 Ø${fmt(PipeRepository.steelOd(size))})"
+            text = Loc.f(R.string.ubolt_header, "$size", Units.len(PipeRepository.steelOd(size)))
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.navy))
@@ -855,11 +1138,11 @@ class MainActivity : AppCompatActivity() {
         }
         uboltRows.addView(header)
         val lines = listOf(
-            "나사 호칭  ${u.thread}",
-            "곡률 R  ${fmt(u.r)} mm",
-            "높이 H  ${fmt(u.h)} mm",
-            "다리 길이 E  ${fmt(u.e)} mm",
-            "※ 제조사·현장 여건에 따라 치수가 다를 수 있습니다."
+            Loc.f(R.string.ubolt_thread, u.thread),
+            Loc.f(R.string.ubolt_r, Units.len(u.r)),
+            Loc.f(R.string.ubolt_h, Units.len(u.h)),
+            Loc.f(R.string.ubolt_e, Units.len(u.e)),
+            Loc.s(R.string.ubolt_note)
         )
         for ((i, line) in lines.withIndex()) {
             val tv = TextView(this).apply {
@@ -881,37 +1164,35 @@ class MainActivity : AppCompatActivity() {
         val source: String
     )
 
-    private fun noSpec(title: String, subtitle: String, msg: String, source: String): UiModel {
+    private fun noSpec(title: String, subtitle: String, msg: String, source: String, asme: Boolean = standard == "ASME"): UiModel {
         return UiModel(
             title = title,
             subtitle = subtitle,
             diagram = Diagram(mode = DiagramMode.NONE, noSpecMsg = msg),
-            rows = listOf("상태" to "규격 없음", "안내" to "공식 KS/JIS 규격표에 없는 조합입니다."),
+            rows = listOf(
+                Loc.s(R.string.row_status) to Loc.s(R.string.no_spec_title),
+                Loc.s(R.string.row_guide) to Loc.s(if (asme) R.string.no_spec_body_asme else R.string.no_spec_body)
+            ),
             source = source
         )
     }
 
-    private fun mm(v: Double): String = "${fmt(v)} mm"
+    private fun mm(v: Double): String = Units.len(v)
 
     private fun carbonWeight(od: Double, t: Double): Double = 0.02466 * t * (od - t)
     private fun stsWeight(od: Double, t: Double): Double = 0.02491 * t * (od - t)
     private fun pvcWeight(od: Double, id: Double): Double =
         (PI / 4.0) * (od * od - id * id) * 0.00143
 
-    private fun fmtWeight(w: Double): String {
-        val s = when {
-            w >= 100.0 -> String.format(Locale.US, "%.0f", w)
-            w >= 10.0 -> String.format(Locale.US, "%.1f", w)
-            w >= 1.0 -> {
-                val t = String.format(Locale.US, "%.2f", w)
-                t.trimEnd('0').trimEnd('.')
-            }
-            else -> String.format(Locale.US, "%.3f", w)
-        }
-        return "$s kg/m"
-    }
-
     private fun buildModel(): UiModel {
+        if (standard == "ASME") {
+            return when (tab) {
+                TAB_PIPE -> buildAsmePipeModel()
+                TAB_ELBOW -> buildAsmeElbowModel()
+                TAB_FITTING -> buildAsmeFittingModel()
+                else -> buildAsmeFlangeModel()
+            }
+        }
         return when (tab) {
             TAB_PIPE -> buildPipeModel()
             TAB_ELBOW -> buildElbowModel()
@@ -920,6 +1201,136 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ================================================================ ASME/ANSI 모델 (1.0.4)
+    private fun asmePipeDiagramNote(wKgM: Double): String =
+        Loc.f(R.string.note_unit_weight, Units.kgM2(wKgM))
+
+    private fun buildAsmePipeModel(): UiModel {
+        val p = AsmeRepository.pipe(asmeSize)
+        val nps = AsmeRepository.nps(asmeSize)
+        val isSS = asmeGroup == "SS"
+        val sch = if (isSS) asmeSsSch else asmeCsSch
+        val std = if (isSS) "ASME B36.19M" else "ASME B36.10M"
+        val groupName = Loc.s(if (isSS) R.string.asme_ss_name else R.string.asme_cs_name)
+        val title = Loc.f(R.string.asme_pipe_title, nps, groupName, sch)
+        val subtitle = "$std · $sch"
+        if (p == null) return noSpec(title, subtitle, Loc.f(R.string.asme_pipe_no, nps, sch, std), Loc.f(R.string.src_ref, "$std Table 2.1"), asme = true)
+        val w = AsmeRepository.wallOf(p, asmeGroup, sch)
+            ?: return noSpec(title, subtitle, Loc.f(R.string.asme_pipe_no, nps, sch, std), Loc.f(R.string.src_ref, "$std Table 2.1"), asme = true)
+        val idMm = p.odMm - 2.0 * w.tMm
+        return UiModel(
+            title = title,
+            subtitle = subtitle,
+            diagram = Diagram(
+                mode = DiagramMode.PIPE,
+                d1 = Units.conv(p.odMm), d2 = Units.conv(idMm), t = Units.conv(w.tMm),
+                note = asmePipeDiagramNote(w.wKgM)
+            ),
+            rows = listOf(
+                Loc.s(R.string.row_nominal) to Loc.f(R.string.asme_nps_val, nps),
+                Loc.s(R.string.row_od) to Units.len2(p.odMm),
+                Loc.s(R.string.row_wt) to Units.len2(w.tMm),
+                Loc.s(R.string.row_id) to Units.len2(idMm),
+                Loc.s(R.string.row_unit_weight) to Units.kgM2(w.wKgM),
+                Loc.s(R.string.row_standard) to "$std · $sch"
+            ),
+            source = Loc.f(if (isSS) R.string.asme_pipe_src_ss else R.string.asme_pipe_src_cs) + "\n" + Loc.s(R.string.info_source_drawing)
+        )
+    }
+
+    private fun buildAsmeElbowModel(): UiModel {
+        val e = AsmeRepository.elbow(asmeSize)
+        val nps = AsmeRepository.nps(asmeSize)
+        val long = elbowType == "롱"
+        val typeName = typeLabel(elbowType)
+        val title = Loc.f(R.string.asme_elbow_title, nps, elbowAngle, typeName)
+        val subtitle = Loc.f(R.string.asme_elbow_sub, typeName)
+        val srcRef = Loc.f(R.string.src_ref, "ASME B16.9-2018")
+        if (e == null) return noSpec(title, subtitle, Loc.f(R.string.asme_elbow_no, nps), srcRef, asme = true)
+        val od = e.odMm
+        return when (elbowAngle) {
+            "90" -> {
+                val h = if (long) e.lr90Mm else e.sr90Mm
+                if (h == null) {
+                    val msg = if (long) Loc.f(R.string.asme_elbow_no, nps) else Loc.f(R.string.asme_elbow_no_sr90, nps)
+                    return noSpec(title, subtitle, msg, Loc.f(R.string.src_ref, "ASME B16.9-2018 Table 6.1-4"), asme = true)
+                }
+                val table = if (long) "Table 6.1-1 (LR)" else "Table 6.1-4 (SR)"
+                UiModel(
+                    title, subtitle,
+                    Diagram(mode = DiagramMode.ELBOW90, d1 = Units.conv(od), a = Units.conv(h), rMm = Units.conv(h)),
+                    listOf(
+                        Loc.s(R.string.row_nominal) to Loc.f(R.string.asme_nps_val, nps),
+                        Loc.s(R.string.row_od_d) to Units.len2(od),
+                        Loc.s(R.string.row_center_end_f) to Units.len2(h),
+                        Loc.s(R.string.row_radius_f) to Units.len2(h),
+                        Loc.s(R.string.row_standard) to "ASME B16.9-2018 $table"
+                    ),
+                    Loc.f(R.string.asme_elbow_src90, typeName) + "\n" + Loc.s(R.string.info_source_drawing)
+                )
+            }
+            "45" -> {
+                if (!long) return noSpec(title, subtitle, Loc.f(R.string.asme_elbow_no_sr45, nps), Loc.f(R.string.src_ref, "ASME B16.9-2018 Table 6.1-1"), asme = true)
+                val h = e.lr45Mm
+                val r = e.lr90Mm
+                UiModel(
+                    title, subtitle,
+                    Diagram(mode = DiagramMode.ELBOW45, d1 = Units.conv(od), a = Units.conv(h), rMm = Units.conv(r)),
+                    listOf(
+                        Loc.s(R.string.row_nominal) to Loc.f(R.string.asme_nps_val, nps),
+                        Loc.s(R.string.row_od_d) to Units.len2(od),
+                        Loc.s(R.string.row_center_end_h) to Units.len2(h),
+                        Loc.s(R.string.row_radius) to Units.len2(r),
+                        Loc.s(R.string.row_standard) to "ASME B16.9-2018 Table 6.1-1"
+                    ),
+                    Loc.f(R.string.asme_elbow_src45, typeName) + "\n" + Loc.s(R.string.info_source_drawing)
+                )
+            }
+            else -> noSpec(title, subtitle, Loc.f(R.string.asme_elbow_no, nps), srcRef, asme = true)
+        }
+    }
+
+    private fun buildAsmeFittingModel(): UiModel {
+        val nps = AsmeRepository.nps(asmeSize)
+        val title = Loc.f(R.string.asme_fit_title, nps, fitTypeLabel(fitType))
+        val subtitle = "ASME B16.9"
+        return noSpec(title, subtitle, Loc.s(R.string.asme_fit_no_msg), Loc.f(R.string.src_ref, "ASME B16.9"), asme = true)
+    }
+
+    private fun buildAsmeFlangeModel(): UiModel {
+        val nps = AsmeRepository.nps(asmeSize)
+        val title = Loc.f(R.string.asme_flange_title, nps, asmeFlangeClass)
+        val subtitle = Loc.f(R.string.asme_flange_sub, asmeFlangeClass)
+        val f = AsmeRepository.flange(asmeFlangeClass, asmeSize)
+            ?: return noSpec(title, subtitle, Loc.f(R.string.asme_flange_no, nps, asmeFlangeClass), Loc.f(R.string.src_ref, "ASME B16.5"), asme = true)
+        val pipeOd = AsmeRepository.pipe(asmeSize)?.odMm ?: 0.0
+        val wrench = AsmeRepository.wrench[f.bolt]
+        val rows = mutableListOf(
+            Loc.s(R.string.row_nominal) to Loc.f(R.string.asme_nps_val, nps),
+            Loc.s(R.string.row_od_d) to Units.len2(f.odMm),
+            Loc.s(R.string.row_pcd_c) to Units.len2(f.pcdMm),
+            Loc.s(R.string.row_bolt_count) to Loc.f(R.string.bolt_count_val, f.n),
+            Loc.s(R.string.row_bolt_dia) to Loc.f(R.string.bolt_dia_val, f.bolt, Units.len2(f.boltMm)),
+            Loc.s(R.string.row_bolt_holes) to Loc.f(R.string.bolt_holes_val, f.n, Units.len2(f.holeMm)),
+            Loc.s(R.string.row_flange_thick) to Units.len2(f.tfMm)
+        )
+        if (wrench != null) {
+            rows.add(Loc.s(R.string.row_nut_af) to Loc.f(R.string.nut_af_val, wrench.af, Units.len2(wrench.afMm)))
+        }
+        rows.add(Loc.s(R.string.row_standard) to "ASME B16.5 Class $asmeFlangeClass")
+        return UiModel(
+            title, subtitle,
+            Diagram(
+                mode = DiagramMode.FLANGE,
+                d1 = Units.conv(f.odMm), d2 = Units.conv(f.pcdMm), d3 = Units.conv(pipeOd),
+                h = Units.conv(f.holeMm), t = Units.conv(f.tfMm), n = f.n
+            ),
+            rows,
+            Loc.f(R.string.asme_flange_src, asmeFlangeClass) + "\n" + Loc.s(R.string.info_source_drawing)
+        )
+    }
+
+    // ================================================================ JIS/KS 모델
     private fun buildPipeModel(): UiModel {
         val b = PipeRepository.steelB(size)
         return when (pipeGroup) {
@@ -927,13 +1338,13 @@ class MainActivity : AppCompatActivity() {
                 val isKs = sppStd == "KS D 3507"
                 val std = if (isKs) "KS D 3507 SPP" else "JIS G 3452 SGP"
                 val mat = if (isKs) "SPP" else "SGP"
-                val title = "${size}A · $mat 강관"
+                val title = Loc.f(R.string.pipe_title_spp, "$size", mat)
                 val subtitle = "$mat · $std"
                 val t = if (isKs) PipeRepository.spp[size] else PipeRepository.sgp[size]
                 if (t == null) {
-                    val msg = if (!isKs && size == 600) "JIS G 3452 SGP 규격은 500A까지입니다.\nKS D 3507 SPP를 선택하면 600A 치수를 볼 수 있습니다."
-                    else "${size}A는 $std 표에 없습니다."
-                    return noSpec(title, subtitle, msg, "기준: $std")
+                    val msg = if (!isKs && size == 600) Loc.s(R.string.spp_no_sgp600)
+                    else Loc.f(R.string.spp_no_size, "$size", std)
+                    return noSpec(title, subtitle, msg, Loc.f(R.string.src_ref, std))
                 }
                 val od = PipeRepository.steelOd(size)
                 val id = od - 2 * t
@@ -941,67 +1352,69 @@ class MainActivity : AppCompatActivity() {
                 return UiModel(
                     title = title,
                     subtitle = subtitle,
-                    diagram = Diagram(mode = DiagramMode.PIPE, d1 = od, d2 = id, t = t, note = "단위중량 ${fmtWeight(if (pipeGroup == "STS") stsWeight(od, t) else carbonWeight(od, t))}"),
+                    diagram = Diagram(mode = DiagramMode.PIPE, d1 = Units.conv(od), d2 = Units.conv(id), t = Units.conv(t), note = asmePipeDiagramNote(w)),
                     rows = listOf(
-                        "호칭경" to "${size}A (${b})",
-                        "외경 OD" to mm(od),
-                        "두께 t" to mm(t),
-                        "내경 ID" to mm(id),
-                        "단위중량" to fmtWeight(w),
-                        "기준 규격" to std
+                        Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                        Loc.s(R.string.row_od) to mm(od),
+                        Loc.s(R.string.row_t) to mm(t),
+                        Loc.s(R.string.row_id) to mm(id),
+                        Loc.s(R.string.row_unit_weight) to Units.kgM2(w),
+                        Loc.s(R.string.row_standard) to std
                     ),
-                    source = getString(R.string.info_source_steel) + "\n" + getString(R.string.info_source_drawing)
+                    source = Loc.s(R.string.info_source_steel) + "\n" + Loc.s(R.string.info_source_drawing)
                 )
             }
             "STPG" -> {
-                val title = "${size}A · STPG 강관 (${stpgSch})"
+                val title = Loc.f(R.string.pipe_title_stpg, "$size", stpgSch)
                 val subtitle = "STPG · KS D 3562 / JIS G 3454 · $stpgSch"
                 val t = PipeRepository.stpg[stpgSch]?.get(size)
                 if (t == null) {
-                    return noSpec(title, subtitle, "${size}A ${stpgSch}는 JIS G 3454 / KS D 3562 표에 없습니다.\n다른 스케줄을 선택해 주세요.", "기준: JIS G 3454 / KS D 3562")
+                    return noSpec(title, subtitle, Loc.f(R.string.stpg_no_size, "$size", stpgSch), Loc.f(R.string.src_ref, "JIS G 3454 / KS D 3562"))
                 }
                 val od = PipeRepository.steelOd(size)
                 val id = od - 2 * t
+                val w = carbonWeight(od, t)
                 return UiModel(
                     title = title,
                     subtitle = subtitle,
-                    diagram = Diagram(mode = DiagramMode.PIPE, d1 = od, d2 = id, t = t, note = "단위중량 ${fmtWeight(if (pipeGroup == "STS") stsWeight(od, t) else carbonWeight(od, t))}"),
+                    diagram = Diagram(mode = DiagramMode.PIPE, d1 = Units.conv(od), d2 = Units.conv(id), t = Units.conv(t), note = asmePipeDiagramNote(w)),
                     rows = listOf(
-                        "호칭경" to "${size}A (${b})",
-                        "외경 OD" to mm(od),
-                        "두께 t" to mm(t),
-                        "내경 ID" to mm(id),
-                        "단위중량" to fmtWeight(carbonWeight(od, t)),
-                        "기준 규격" to "JIS G 3454 / KS D 3562 · $stpgSch"
+                        Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                        Loc.s(R.string.row_od) to mm(od),
+                        Loc.s(R.string.row_t) to mm(t),
+                        Loc.s(R.string.row_id) to mm(id),
+                        Loc.s(R.string.row_unit_weight) to Units.kgM2(w),
+                        Loc.s(R.string.row_standard) to "JIS G 3454 / KS D 3562 · $stpgSch"
                     ),
-                    source = getString(R.string.info_source_steel) + "\n" + getString(R.string.info_source_drawing)
+                    source = Loc.s(R.string.info_source_steel) + "\n" + Loc.s(R.string.info_source_drawing)
                 )
             }
             "STS" -> {
-                val title = "${size}A · STS(스테인리스) 강관 (${stsSch})"
+                val title = Loc.f(R.string.pipe_title_sts, "$size", stsSch)
                 val subtitle = "STS(SUS) · JIS G 3459 · $stsSch"
                 val t = PipeRepository.sts[stsSch]?.get(size)
                 if (t == null) {
                     val msg = if (stsSch == "Sch 5S" || stsSch == "Sch 10S" || stsSch == "Sch 20S")
-                        "JIS G 3459 ${stsSch}는 300A까지 규정되어 있습니다.\n350A 이상은 Sch 40 또는 Sch 80을 선택해 주세요."
-                    else "${size}A ${stsSch}는 JIS G 3459 표에 없습니다."
-                    return noSpec(title, subtitle, msg, "기준: JIS G 3459")
+                        Loc.f(R.string.sts_no_small, stsSch)
+                    else Loc.f(R.string.sts_no_size, "$size", stsSch)
+                    return noSpec(title, subtitle, msg, Loc.f(R.string.src_ref, "JIS G 3459"))
                 }
                 val od = PipeRepository.steelOd(size)
                 val id = od - 2 * t
+                val w = stsWeight(od, t)
                 return UiModel(
                     title = title,
                     subtitle = subtitle,
-                    diagram = Diagram(mode = DiagramMode.PIPE, d1 = od, d2 = id, t = t, note = "단위중량 ${fmtWeight(if (pipeGroup == "STS") stsWeight(od, t) else carbonWeight(od, t))}"),
+                    diagram = Diagram(mode = DiagramMode.PIPE, d1 = Units.conv(od), d2 = Units.conv(id), t = Units.conv(t), note = asmePipeDiagramNote(w)),
                     rows = listOf(
-                        "호칭경" to "${size}A (${b})",
-                        "외경 OD" to mm(od),
-                        "두께 t" to mm(t),
-                        "내경 ID" to mm(id),
-                        "단위중량" to fmtWeight(stsWeight(od, t)),
-                        "기준 규격" to "JIS G 3459 SUS-TP · $stsSch"
+                        Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                        Loc.s(R.string.row_od) to mm(od),
+                        Loc.s(R.string.row_t) to mm(t),
+                        Loc.s(R.string.row_id) to mm(id),
+                        Loc.s(R.string.row_unit_weight) to Units.kgM2(w),
+                        Loc.s(R.string.row_standard) to "JIS G 3459 SUS-TP · $stsSch"
                     ),
-                    source = getString(R.string.info_source_sts) + "\n" + getString(R.string.info_source_drawing)
+                    source = Loc.s(R.string.info_source_sts) + "\n" + Loc.s(R.string.info_source_drawing)
                 )
             }
             else -> buildPvcPipeModel()
@@ -1017,32 +1430,32 @@ class MainActivity : AppCompatActivity() {
             "VP" -> {
                 d = PipeRepository.vpD[size] ?: 0.0
                 t = PipeRepository.vpPn[pvcPn]?.get(size) ?: 0.0
-                title = "VP ${size} · $pvcPn"
-                subtitle = "PVC 압력용 · KS M 3401:2021 · $pvcPn"
+                title = "VP $size · $pvcPn"
+                subtitle = Loc.f(R.string.pvc_sub_vp, pvcPn)
                 if (d <= 0.0 || t <= 0.0) {
-                    return noSpec(title, subtitle, "KS M 3401:2021 $pvcPn 표에 ${size} 호칭이 없습니다.\n다른 PN 등급이나 호칭을 선택해 주세요.", "기준: KS M 3401:2021")
+                    return noSpec(title, subtitle, Loc.f(R.string.pvc_no_vp, pvcPn, "$size"), Loc.f(R.string.src_ref, "KS M 3401:2021"))
                 }
             }
             "VG1" -> {
                 val r = PipeRepository.vg1[size]
-                    ?: return noSpec("VG1 $size", "PVC 일반용 · KS M 3404:2009", "KS M 3404:2009 VG1 표에 ${size} 호칭이 없습니다.", "기준: KS M 3404:2009")
+                    ?: return noSpec("VG1 $size", Loc.s(R.string.pvc_sub_vg1), Loc.f(R.string.pvc_no_grade, "KS M 3404:2009 VG1", "$size"), Loc.f(R.string.src_ref, "KS M 3404:2009"))
                 d = r.d; t = r.t
                 title = "VG1 $size"
-                subtitle = "PVC 일반용(두꺼운 관) · KS M 3404:2009"
+                subtitle = Loc.s(R.string.pvc_sub_vg1)
             }
             "VG2" -> {
                 val r = PipeRepository.vg2[size]
-                    ?: return noSpec("VG2 $size", "PVC 일반용 · KS M 3404:2009", "KS M 3404:2009 VG2 표에 ${size} 호칭이 없습니다.", "기준: KS M 3404:2009")
+                    ?: return noSpec("VG2 $size", Loc.s(R.string.pvc_sub_vg2), Loc.f(R.string.pvc_no_grade, "KS M 3404:2009 VG2", "$size"), Loc.f(R.string.src_ref, "KS M 3404:2009"))
                 d = r.d; t = r.t
                 title = "VG2 $size"
-                subtitle = "PVC 일반용(얇은 관) · KS M 3404:2009"
+                subtitle = Loc.s(R.string.pvc_sub_vg2)
             }
             else -> {
                 val r = PipeRepository.vu[size]
-                    ?: return noSpec("VU $size", "PVC 배수용 · JIS K 6741", "JIS K 6741 VU 표에 ${size} 호칭이 없습니다.", "기준: JIS K 6741:2016")
+                    ?: return noSpec("VU $size", Loc.s(R.string.pvc_sub_vu), Loc.f(R.string.pvc_no_grade, "JIS K 6741 VU", "$size"), Loc.f(R.string.src_ref, "JIS K 6741:2016"))
                 d = r.d; t = r.t
                 title = "VU $size"
-                subtitle = "PVC 배수용 · JIS K 6741:2016 (KS에 VU 등급 없음)"
+                subtitle = Loc.s(R.string.pvc_sub_vu)
             }
         }
         val id = d - 2 * t
@@ -1053,169 +1466,175 @@ class MainActivity : AppCompatActivity() {
             else -> "JIS K 6741:2016 VU"
         }
         val rows = mutableListOf(
-            "호칭경" to "${size} mm",
-            "외경 OD" to mm(d),
-            "두께 t" to mm(t),
-            "내경 ID" to mm(id),
-            "단위중량" to fmtWeight(w),
-            "기준 규격" to std
+            Loc.s(R.string.row_nominal) to Loc.f(R.string.size_label_mm, "$size"),
+            Loc.s(R.string.row_od) to mm(d),
+            Loc.s(R.string.row_t) to mm(t),
+            Loc.s(R.string.row_id) to mm(id),
+            Loc.s(R.string.row_unit_weight) to Units.kgM2(w),
+            Loc.s(R.string.row_standard) to std
         )
-        if (pvcType == "VP") rows.add("압력 등급" to pvcPn)
+        if (pvcType == "VP") rows.add(Loc.s(R.string.row_pressure) to pvcPn)
         return UiModel(
             title = title,
             subtitle = subtitle,
-            diagram = Diagram(mode = DiagramMode.PIPE, d1 = d, d2 = id, t = t, note = "단위중량 ${fmtWeight(w)}"),
+            diagram = Diagram(mode = DiagramMode.PIPE, d1 = Units.conv(d), d2 = Units.conv(id), t = Units.conv(t), note = asmePipeDiagramNote(w)),
             rows = rows,
-            source = getString(R.string.info_source_pvc) + "\n" + getString(R.string.info_source_drawing)
+            source = Loc.s(R.string.info_source_pvc) + "\n" + Loc.s(R.string.info_source_drawing)
         )
     }
 
-    // ---------------------------------------------------------------- 엘보
+    /** 표준 표 번호 표기: 한국어는 원문(表), 영문·힌디는 Table 로 바꾼다. */
+    private fun t(s: String): String =
+        if (AppState.lang == Loc.KO) s
+        else s.replace("表", "Table ").replace(" (KS M 3402 대응)", " (KS M 3402)")
+
+    // ---------------------------------------------------------------- 엘보 (JIS/KS)
     private fun buildElbowModel(): UiModel {
         return when (elbowFamily) {
             "BW" -> {
                 val b = PipeRepository.steelB(size)
-                val title = "${size}A · ${elbowAngle}° 엘보 (${elbowType})"
-                val subtitle = "맞대기 용접 · JIS B 2311 / B 2312 · ${elbowType}"
+                val typeName = typeLabel(elbowType)
+                val title = Loc.f(R.string.elbow_title, "$size", elbowAngle, typeName)
+                val subtitle = Loc.f(R.string.elbow_sub, typeName)
                 val e = PipeRepository.elbows[size]
-                    ?: return noSpec(title, subtitle, "${size}A 엘보 규격이 없습니다.", "기준: JIS B 2311:2015 表7 / JIS B 2312:2015 表10")
+                    ?: return noSpec(title, subtitle, Loc.f(R.string.elbow_no_spec, "$size"), Loc.f(R.string.src_ref, t("JIS B 2311:2015 表7 / JIS B 2312:2015 表10")))
                 val long = elbowType == "롱"
                 val od = e.od
                 return when (elbowAngle) {
                     "90" -> {
                         val f = if (long) e.fL else e.fS
-                        if (f == null) return noSpec(title, subtitle, "${size}A 숏(Short) 90° 엘보는 JIS B 2312 표10에 규정이 없습니다.\n롱(Long)을 선택해 주세요.", "기준: JIS B 2312:2015 表10")
+                        if (f == null) return noSpec(title, subtitle, Loc.f(R.string.elbow_no_short90, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表10")))
                         UiModel(
                             title, subtitle,
-                            Diagram(mode = DiagramMode.ELBOW90, d1 = od, a = f, rMm = f),
+                            Diagram(mode = DiagramMode.ELBOW90, d1 = Units.conv(od), a = Units.conv(f), rMm = Units.conv(f)),
                             listOf(
-                                "호칭경" to "${size}A (${b})",
-                                "외경 ØD" to mm(od),
-                                "중심~끝 F" to mm(f),
-                                "곡률반경 R (=F)" to mm(f),
-                                "기준 규격" to "JIS B 2311:2015 表7 / B 2312:2015 表10"
+                                Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                                Loc.s(R.string.row_od_d) to mm(od),
+                                Loc.s(R.string.row_center_end_f) to mm(f),
+                                Loc.s(R.string.row_radius_f) to mm(f),
+                                Loc.s(R.string.row_standard) to t("JIS B 2311:2015 表7 / B 2312:2015 表10")
                             ),
-                            "90° ${elbowType} 엘보(90E) · JIS B 2312:2015 表10 / JIS B 2311:2015 表7\n" + getString(R.string.info_source_drawing)
+                            Loc.f(R.string.elbow_src90, typeName) + "\n" + Loc.s(R.string.info_source_drawing)
                         )
                     }
                     "45" -> {
                         val h = if (long) e.hL else e.hS
                         val r = if (long) e.fL else e.fS
-                        if (h == null || r == null) return noSpec(title, subtitle, "${size}A 숏(Short) 45° 엘보는 JIS B 2312 표10에 규정이 없습니다.\n롱(Long)을 선택해 주세요.", "기준: JIS B 2312:2015 表10")
+                        if (h == null || r == null) return noSpec(title, subtitle, Loc.f(R.string.elbow_no_short45, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表10")))
                         UiModel(
                             title, subtitle,
-                            Diagram(mode = DiagramMode.ELBOW45, d1 = od, a = h, rMm = r),
+                            Diagram(mode = DiagramMode.ELBOW45, d1 = Units.conv(od), a = Units.conv(h), rMm = Units.conv(r)),
                             listOf(
-                                "호칭경" to "${size}A (${b})",
-                                "외경 ØD" to mm(od),
-                                "중심~끝 H" to mm(h),
-                                "곡률반경 R" to mm(r),
-                                "기준 규격" to "JIS B 2311:2015 表7 / B 2312:2015 表10"
+                                Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                                Loc.s(R.string.row_od_d) to mm(od),
+                                Loc.s(R.string.row_center_end_h) to mm(h),
+                                Loc.s(R.string.row_radius) to mm(r),
+                                Loc.s(R.string.row_standard) to t("JIS B 2311:2015 表7 / B 2312:2015 表10")
                             ),
-                            "45° ${elbowType} 엘보(45E) · JIS B 2312:2015 表10\n" + getString(R.string.info_source_drawing)
+                            Loc.f(R.string.elbow_src45, typeName) + "\n" + Loc.s(R.string.info_source_drawing)
                         )
                     }
                     else -> {
                         val p = if (long) e.pL else e.pS
                         val k = if (long) e.kL else e.kS
                         val r = if (long) e.fL else e.fS
-                        if (p == null || k == null || r == null) return noSpec(title, subtitle, "${size}A 180° 엘보는 JIS B 2312:2015 표10에 규정이 없습니다.\n(15A~350A까지 규정)", "기준: JIS B 2312:2015 表10")
+                        if (p == null || k == null || r == null) return noSpec(title, subtitle, Loc.f(R.string.elbow_no_180, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表10")))
                         UiModel(
                             title, subtitle,
-                            Diagram(mode = DiagramMode.ELBOW180, d1 = od, a = p, b = k),
+                            Diagram(mode = DiagramMode.ELBOW180, d1 = Units.conv(od), a = Units.conv(p), b = Units.conv(k)),
                             listOf(
-                                "호칭경" to "${size}A (${b})",
-                                "외경 ØD" to mm(od),
-                                "중심~중심 P" to mm(p),
-                                "뒤~끝 K" to mm(k),
-                                "곡률반경 R (=P/2)" to mm(p / 2.0),
-                                "기준 규격" to "JIS B 2312:2015 表10"
+                                Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                                Loc.s(R.string.row_od_d) to mm(od),
+                                Loc.s(R.string.row_center_center_p) to mm(p),
+                                Loc.s(R.string.row_back_end_k) to mm(k),
+                                Loc.s(R.string.row_radius_p2) to mm(p / 2.0),
+                                Loc.s(R.string.row_standard) to t("JIS B 2312:2015 表10")
                             ),
-                            "180° ${elbowType} 엘보(180E) · JIS B 2312:2015 表10\n" + getString(R.string.info_source_drawing)
+                            Loc.f(R.string.elbow_src180, typeName) + "\n" + Loc.s(R.string.info_source_drawing)
                         )
                     }
                 }
             }
             "PVC" -> {
-                val title = "${size} · PVC TS ${elbowAngle}° 엘보"
-                val subtitle = "TS 소켓 접착 · JIS K 6743:2016"
+                val title = Loc.f(R.string.pvc_elbow_title, "$size", elbowAngle)
+                val subtitle = Loc.s(R.string.pvc_elbow_sub)
                 val r = PipeRepository.pvcFit[size]
-                    ?: return noSpec(title, subtitle, "${size} PVC TS 엘보는 JIS K 6743:2016 표에 없습니다.\n(검증된 규격: 13~150)", "기준: JIS K 6743:2016 表11·表12")
+                    ?: return noSpec(title, subtitle, Loc.f(R.string.pvc_elbow_no, "$size"), Loc.f(R.string.src_ref, t("JIS K 6743:2016 表11·表12")))
                 return if (elbowAngle == "90") {
                     UiModel(
                         title, subtitle,
-                        Diagram(mode = DiagramMode.PVC_ELBOW90, d1 = r.d, a = r.h90, b = r.socketDepth, c = r.socketBore, rMm = r.h90),
+                        Diagram(mode = DiagramMode.PVC_ELBOW90, d1 = Units.conv(r.d), a = Units.conv(r.h90), b = Units.conv(r.socketDepth), c = Units.conv(r.socketBore), rMm = Units.conv(r.h90)),
                         listOf(
-                            "호칭경" to "${size} mm",
-                            "외경 D" to mm(r.d),
-                            "중심~끝 H" to mm(r.h90),
-                            "소켓 깊이 l" to mm(r.socketDepth),
-                            "소켓 입구내경 d1" to mm(r.socketBore),
-                            "기준 규격" to "JIS K 6743:2016 表11 (KS M 3402 대응)"
+                            Loc.s(R.string.row_nominal) to Loc.f(R.string.size_label_mm, "$size"),
+                            Loc.s(R.string.row_od_d2) to mm(r.d),
+                            Loc.s(R.string.row_center_end_h) to mm(r.h90),
+                            Loc.s(R.string.row_socket_depth) to mm(r.socketDepth),
+                            Loc.s(R.string.row_socket_bore) to mm(r.socketBore),
+                            Loc.s(R.string.row_standard) to t("JIS K 6743:2016 表11 (KS M 3402 대응)")
                         ),
-                        "PVC TS 90° 엘보 · JIS K 6743:2016 表11·表6 (A형)\n" + getString(R.string.info_source_drawing)
+                        Loc.s(R.string.pvc_elbow_src90) + "\n" + Loc.s(R.string.info_source_drawing)
                     )
                 } else {
                     val h = r.h45
-                        ?: return noSpec(title, subtitle, "65A 45° 엘보는 JIS K 6743:2016 표12에 규정이 없습니다.\n다른 호칭을 선택해 주세요.", "기준: JIS K 6743:2016 表12")
+                        ?: return noSpec(title, subtitle, Loc.s(R.string.pvc_elbow_no45), Loc.f(R.string.src_ref, t("JIS K 6743:2016 表12")))
                     UiModel(
                         title, subtitle,
-                        Diagram(mode = DiagramMode.PVC_ELBOW45, d1 = r.d, a = h, b = r.socketDepth, c = r.socketBore, rMm = h / 0.41421356),
+                        Diagram(mode = DiagramMode.PVC_ELBOW45, d1 = Units.conv(r.d), a = Units.conv(h), b = Units.conv(r.socketDepth), c = Units.conv(r.socketBore), rMm = Units.conv(h / 0.41421356)),
                         listOf(
-                            "호칭경" to "${size} mm",
-                            "외경 D" to mm(r.d),
-                            "중심~끝 H" to mm(h),
-                            "소켓 깊이 l" to mm(r.socketDepth),
-                            "소켓 입구내경 d1" to mm(r.socketBore),
-                            "기준 규격" to "JIS K 6743:2016 表12 (KS M 3402 대응)"
+                            Loc.s(R.string.row_nominal) to Loc.f(R.string.size_label_mm, "$size"),
+                            Loc.s(R.string.row_od_d2) to mm(r.d),
+                            Loc.s(R.string.row_center_end_h) to mm(h),
+                            Loc.s(R.string.row_socket_depth) to mm(r.socketDepth),
+                            Loc.s(R.string.row_socket_bore) to mm(r.socketBore),
+                            Loc.s(R.string.row_standard) to t("JIS K 6743:2016 表12 (KS M 3402 대응)")
                         ),
-                        "PVC TS 45° 엘보 · JIS K 6743:2016 表12·表6 (A형)\n" + getString(R.string.info_source_drawing)
+                        Loc.s(R.string.pvc_elbow_src45) + "\n" + Loc.s(R.string.info_source_drawing)
                     )
                 }
             }
             else -> {
-                val title = "${size}A · STS 소켓 ${elbowAngle}° 엘보"
-                val subtitle = "소켓용접(SW) · JIS B 2316:2017 Sch80"
+                val title = Loc.f(R.string.sw_elbow_title, "$size", elbowAngle)
+                val subtitle = Loc.s(R.string.sw_elbow_sub)
                 val s = PipeRepository.sw[size]
-                    ?: return noSpec(title, subtitle, "${size}A 소켓용접 엘보는 JIS B 2316:2017 표5에 없습니다.\n(검증된 규격: 15~80A)", "기준: JIS B 2316:2017 表5")
+                    ?: return noSpec(title, subtitle, Loc.f(R.string.sw_elbow_no, "$size"), Loc.f(R.string.src_ref, t("JIS B 2316:2017 表5")))
                 return if (elbowAngle == "90") {
                     UiModel(
                         title, subtitle,
-                        Diagram(mode = DiagramMode.SW_ELBOW90, d1 = s.o90, d2 = s.s, a = s.g90, b = s.depth, c = s.l90, rMm = s.o90.toDouble()),
+                        Diagram(mode = DiagramMode.SW_ELBOW90, d1 = Units.conv(s.o90), d2 = Units.conv(s.s), a = Units.conv(s.g90), b = Units.conv(s.depth), c = Units.conv(s.l90), rMm = Units.conv(s.o90)),
                         listOf(
-                            "호칭경" to "${size}A (${PipeRepository.steelB(size)})",
-                            "적용 강관 OD" to mm(s.od),
-                            "소켓 내경 S" to mm(s.s),
-                            "소켓 깊이(최소) C" to mm(s.depth),
-                            "중심~소켓바닥 G" to mm(s.g90),
-                            "중심~끝 L (참고)" to mm(s.l90),
-                            "소켓 외경 O" to mm(s.o90),
-                            "기준 규격" to "JIS B 2316:2017 表5 Sch80"
+                            Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", PipeRepository.steelB(size)),
+                            Loc.s(R.string.row_applied_od) to mm(s.od),
+                            Loc.s(R.string.row_socket_id_s) to mm(s.s),
+                            Loc.s(R.string.row_socket_depth_c) to mm(s.depth),
+                            Loc.s(R.string.row_center_socket_g) to mm(s.g90),
+                            Loc.s(R.string.row_center_end_l_ref) to mm(s.l90),
+                            Loc.s(R.string.row_socket_od_o) to mm(s.o90),
+                            Loc.s(R.string.row_standard) to t("JIS B 2316:2017 表5 Sch80")
                         ),
-                        "90° 소켓용접 엘보(SW 90E) · JIS B 2316:2017 表5 (Sch80)\n소켓 깊이 C는 JIS 최소값, 중심~끝 L은 JIS B 2316 Sch80 제조사 카탈로그 값입니다.\n" + getString(R.string.info_source_drawing)
+                        Loc.s(R.string.sw_src90) + "\n" + Loc.s(R.string.info_source_drawing)
                     )
                 } else {
                     UiModel(
                         title, subtitle,
-                        Diagram(mode = DiagramMode.SW_ELBOW45, d1 = s.o90, d2 = s.s, a = s.h45, b = s.depth, c = s.l45, rMm = s.o90.toDouble()),
+                        Diagram(mode = DiagramMode.SW_ELBOW45, d1 = Units.conv(s.o90), d2 = Units.conv(s.s), a = Units.conv(s.h45), b = Units.conv(s.depth), c = Units.conv(s.l45), rMm = Units.conv(s.o90)),
                         listOf(
-                            "호칭경" to "${size}A (${PipeRepository.steelB(size)})",
-                            "적용 강관 OD" to mm(s.od),
-                            "소켓 내경 S" to mm(s.s),
-                            "소켓 깊이(최소) C" to mm(s.depth),
-                            "중심~소켓바닥 H" to mm(s.h45),
-                            "중심~끝 L (참고)" to mm(s.l45),
-                            "소켓 외경 O" to mm(s.o90),
-                            "기준 규격" to "JIS B 2316:2017 表5 Sch80"
+                            Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", PipeRepository.steelB(size)),
+                            Loc.s(R.string.row_applied_od) to mm(s.od),
+                            Loc.s(R.string.row_socket_id_s) to mm(s.s),
+                            Loc.s(R.string.row_socket_depth_c) to mm(s.depth),
+                            Loc.s(R.string.row_center_socket_h) to mm(s.h45),
+                            Loc.s(R.string.row_center_end_l_ref) to mm(s.l45),
+                            Loc.s(R.string.row_socket_od_o) to mm(s.o90),
+                            Loc.s(R.string.row_standard) to t("JIS B 2316:2017 表5 Sch80")
                         ),
-                        "45° 소켓용접 엘보(SW 45E) · JIS B 2316:2017 表5 (Sch80)\n소켓 깊이 C는 JIS 최소값, 중심~끝 L은 JIS B 2316 Sch80 제조사 카탈로그 값입니다.\n" + getString(R.string.info_source_drawing)
+                        Loc.s(R.string.sw_src45) + "\n" + Loc.s(R.string.info_source_drawing)
                     )
                 }
             }
         }
     }
 
-    // ---------------------------------------------------------------- 이음쇠
+    // ---------------------------------------------------------------- 이음쇠 (JIS/KS)
     private fun buildFittingModel(): UiModel {
         return when (fitFamily) {
             "BW" -> when (fitType) {
@@ -1231,205 +1650,206 @@ class MainActivity : AppCompatActivity() {
     private fun buildTeeModel(): UiModel {
         val b = PipeRepository.steelB(size)
         if (fitSub == "이경") {
-            val title = "${size}×${branchSize}A · 이경 티"
-            val subtitle = "맞대기 용접 · JIS B 2312:2015 表14"
+            val title = Loc.f(R.string.tee_red_title, "$size", "$branchSize")
+            val subtitle = Loc.s(R.string.tee_red_sub)
             val list = PipeRepository.teesReducing.filter { it.main == size }
             if (list.isEmpty()) {
-                return noSpec(title, subtitle, "${size}A 이경 티는 JIS B 2312:2015 검증표에 없습니다.\n(검증된 규격: 20A~350A)", "기준: JIS B 2312:2015 表14")
+                return noSpec(title, subtitle, Loc.f(R.string.tee_no_red, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表14")))
             }
             val row = list.firstOrNull { it.branch == branchSize } ?: list.first()
             return UiModel(
-                title = "${size}×${row.branch}A · 이경 티",
+                title = Loc.f(R.string.tee_red_title, "$size", "${row.branch}"),
                 subtitle = subtitle,
-                diagram = Diagram(mode = DiagramMode.TEE, d1 = row.d1, d3 = row.d2, a = row.c, b = row.m),
+                diagram = Diagram(mode = DiagramMode.TEE, d1 = Units.conv(row.d1), d3 = Units.conv(row.d2), a = Units.conv(row.c), b = Units.conv(row.m)),
                 rows = listOf(
-                    "호칭경" to "${size}×${row.branch}A",
-                    "주관 외경 ØD1" to mm(row.d1),
-                    "가지관 외경 ØD2" to mm(row.d2),
-                    "중심~끝 C (주관)" to mm(row.c),
-                    "중심~끝 M (가지)" to mm(row.m),
-                    "C + C" to mm(row.c * 2),
-                    "기준 규격" to "JIS B 2312:2015 表14"
+                    Loc.s(R.string.row_nominal) to "${size}×${row.branch}A",
+                    Loc.s(R.string.row_main_od) to mm(row.d1),
+                    Loc.s(R.string.row_branch_od) to mm(row.d2),
+                    Loc.s(R.string.row_center_end_c_main) to mm(row.c),
+                    Loc.s(R.string.row_center_end_m_branch) to mm(row.m),
+                    Loc.s(R.string.row_c_plus_c) to mm(row.c * 2),
+                    Loc.s(R.string.row_standard) to t("JIS B 2312:2015 表14")
                 ),
-                source = "이경 티(Reducing Tee) · JIS B 2312:2015 表14\n" + getString(R.string.info_source_drawing)
+                source = Loc.s(R.string.tee_red_src) + "\n" + Loc.s(R.string.info_source_drawing)
             )
         } else {
-            val title = "${size}A · 동경 티"
-            val subtitle = "맞대기 용접 · JIS B 2312:2015 表13"
+            val title = Loc.f(R.string.tee_eq_title, "$size")
+            val subtitle = Loc.s(R.string.tee_eq_sub)
             val row = PipeRepository.teesEqual[size]
-                ?: return noSpec(title, subtitle, "${size}A 동경 티 규격이 없습니다.", "기준: JIS B 2312:2015 表13")
+                ?: return noSpec(title, subtitle, Loc.f(R.string.tee_no_eq, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表13")))
             return UiModel(
                 title, subtitle,
-                Diagram(mode = DiagramMode.TEE, d1 = row.od, d3 = row.od, a = row.c, b = row.c),
+                Diagram(mode = DiagramMode.TEE, d1 = Units.conv(row.od), d3 = Units.conv(row.od), a = Units.conv(row.c), b = Units.conv(row.c)),
                 listOf(
-                    "호칭경" to "${size}A (${b})",
-                    "외경 ØD" to mm(row.od),
-                    "중심~끝 C = M" to mm(row.c),
-                    "C + C" to mm(row.c * 2),
-                    "기준 규격" to "JIS B 2312:2015 表13"
+                    Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                    Loc.s(R.string.row_od_d) to mm(row.od),
+                    Loc.s(R.string.row_center_end_cm) to mm(row.c),
+                    Loc.s(R.string.row_c_plus_c) to mm(row.c * 2),
+                    Loc.s(R.string.row_standard) to t("JIS B 2312:2015 表13")
                 ),
-                "동경 티(Equal Tee) · JIS B 2312:2015 表13 / JIS B 2311:2015 表10\n" + getString(R.string.info_source_drawing)
+                Loc.s(R.string.tee_eq_src) + "\n" + Loc.s(R.string.info_source_drawing)
             )
         }
     }
 
     private fun buildReducerModel(): UiModel {
         val ecc = fitSub == "편심"
-        val title = "${size}×${smallSize}A · ${fitSub} 레듀샤"
-        val subtitle = "맞대기 용접 · JIS B 2312:2015 表12"
+        val subName = fitSubLabel(fitSub)
+        val title = Loc.f(R.string.red_title, "$size", "$smallSize", subName)
+        val subtitle = Loc.s(R.string.red_sub)
         val list = PipeRepository.reducers.filter { it.big == size }
         if (list.isEmpty()) {
-            return noSpec(title, subtitle, "${size}A 레듀샤는 검증된 JIS B 2312 표12 범위에 없습니다.\n(검증된 규격: 20A~500A)", "기준: JIS B 2312:2015 表12")
+            return noSpec(title, subtitle, Loc.f(R.string.red_no, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表12")))
         }
         val row = list.firstOrNull { it.small == smallSize } ?: list.first()
         val e = (row.d1 - row.d2) / 2.0
         val rows = mutableListOf(
-            "호칭경" to "${size}×${row.small}A",
-            "큰쪽 외경 ØD1" to mm(row.d1),
-            "작은쪽 외경 ØD2" to mm(row.d2),
-            "길이 H" to mm(row.h)
+            Loc.s(R.string.row_nominal) to "${size}×${row.small}A",
+            Loc.s(R.string.row_big_od_d1) to mm(row.d1),
+            Loc.s(R.string.row_small_od_d2) to mm(row.d2),
+            Loc.s(R.string.row_length_h) to mm(row.h)
         )
-        if (ecc) rows.add("편심량 E = (D1−D2)/2" to mm(e))
-        rows.add("기준 규격" to "JIS B 2312:2015 表12")
+        if (ecc) rows.add(Loc.s(R.string.row_ecc_e) to mm(e))
+        rows.add(Loc.s(R.string.row_standard) to t("JIS B 2312:2015 表12"))
         return UiModel(
-            title = "${size}×${row.small}A · ${fitSub} 레듀샤",
+            title = Loc.f(R.string.red_title, "$size", "${row.small}", subName),
             subtitle = subtitle,
             diagram = Diagram(
                 mode = if (ecc) DiagramMode.REDUCER_ECC else DiagramMode.REDUCER_CONC,
-                d1 = row.d1, d2 = row.d2, a = row.h, b = e
+                d1 = Units.conv(row.d1), d2 = Units.conv(row.d2), a = Units.conv(row.h), b = Units.conv(e)
             ),
             rows = rows,
-            source = "${fitSub} 레듀샤(${if (ecc) "Eccentric" else "Concentric"} Reducer) · JIS B 2312:2015 表12\n편심량 E=(D1−D2)/2 계산값\n" + getString(R.string.info_source_drawing)
+            source = Loc.f(R.string.red_src, subName, if (ecc) "Eccentric" else "Concentric") + "\n" + Loc.s(R.string.info_source_drawing)
         )
     }
 
     private fun buildCapModel(): UiModel {
         val b = PipeRepository.steelB(size)
-        val title = "${size}A · 캡"
-        val subtitle = "맞대기 용접 · JIS B 2312:2015 表11"
+        val title = Loc.f(R.string.cap_title, "$size")
+        val subtitle = Loc.s(R.string.cap_sub)
         val row = PipeRepository.caps[size]
-            ?: return noSpec(title, subtitle, "${size}A 캡 규격이 없습니다.", "기준: JIS B 2312:2015 表11")
+            ?: return noSpec(title, subtitle, Loc.f(R.string.cap_no, "$size"), Loc.f(R.string.src_ref, t("JIS B 2312:2015 表11")))
         val rows = mutableListOf(
-            "호칭경" to "${size}A (${b})",
-            "외경 ØD" to mm(row.od),
-            "길이 E (t ≤ 한계)" to mm(row.e)
+            Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+            Loc.s(R.string.row_od_d) to mm(row.od),
+            Loc.s(R.string.row_length_e) to mm(row.e)
         )
         if (row.e1 != null && row.limit != null) {
-            rows.add("길이 E1 (t > 한계)" to mm(row.e1))
-            rows.add("한계 두께" to mm(row.limit))
+            rows.add(Loc.s(R.string.row_length_e1) to mm(row.e1))
+            rows.add(Loc.s(R.string.row_limit_t) to mm(row.limit))
         }
-        rows.add("기준 규격" to "JIS B 2312:2015 表11")
+        rows.add(Loc.s(R.string.row_standard) to t("JIS B 2312:2015 表11"))
         return UiModel(
             title, subtitle,
-            Diagram(mode = DiagramMode.CAP, d1 = row.od, a = row.e, b = row.e1 ?: 0.0),
+            Diagram(mode = DiagramMode.CAP, d1 = Units.conv(row.od), a = Units.conv(row.e), b = Units.conv(row.e1 ?: 0.0)),
             rows,
-            "캡(Cap) · JIS B 2312:2015 表11 (두께가 한계 두께를 넘으면 E1 적용)\n" + getString(R.string.info_source_drawing)
+            Loc.s(R.string.cap_src) + "\n" + Loc.s(R.string.info_source_drawing)
         )
     }
 
     private fun buildPvcFittingModel(): UiModel {
         val isTee = fitType == "티"
-        val title = "$size · PVC TS $fitType"
-        val subtitle = if (isTee) "TS 소켓 · JIS K 6743:2016 表13" else "TS 소켓 · JIS K 6743:2016 表8"
+        val title = Loc.f(R.string.pvcf_title, "$size", fitTypeLabel(fitType))
+        val subtitle = Loc.s(if (isTee) R.string.pvcf_sub_tee else R.string.pvcf_sub_sock)
         val r = PipeRepository.pvcFit[size]
-            ?: return noSpec(title, subtitle, "$size PVC TS ${fitType}는 JIS K 6743:2016 표에 없습니다.\n(검증된 규격: 13~150)", "기준: JIS K 6743:2016")
+            ?: return noSpec(title, subtitle, Loc.f(R.string.pvcf_no, "$size", fitTypeLabel(fitType)), Loc.f(R.string.src_ref, "JIS K 6743:2016"))
         return if (isTee) {
             UiModel(
                 title, subtitle,
-                Diagram(mode = DiagramMode.PVC_TEE, d1 = r.d, d3 = r.d, a = r.hTee, b = r.hTee, c = r.socketBore),
+                Diagram(mode = DiagramMode.PVC_TEE, d1 = Units.conv(r.d), d3 = Units.conv(r.d), a = Units.conv(r.hTee), b = Units.conv(r.hTee), c = Units.conv(r.socketBore)),
                 listOf(
-                    "호칭경" to "$size mm",
-                    "외경 D" to mm(r.d),
-                    "중심~끝 H" to mm(r.hTee),
-                    "소켓 깊이 l" to mm(r.socketDepth),
-                    "소켓 입구내경 d1" to mm(r.socketBore),
-                    "기준 규격" to "JIS K 6743:2016 表13"
+                    Loc.s(R.string.row_nominal) to Loc.f(R.string.size_label_mm, "$size"),
+                    Loc.s(R.string.row_od_d2) to mm(r.d),
+                    Loc.s(R.string.row_center_end_h) to mm(r.hTee),
+                    Loc.s(R.string.row_socket_depth) to mm(r.socketDepth),
+                    Loc.s(R.string.row_socket_bore) to mm(r.socketBore),
+                    Loc.s(R.string.row_standard) to t("JIS K 6743:2016 表13")
                 ),
-                "PVC TS 티(Tee) · JIS K 6743:2016 表13·表6 (A형)\n" + getString(R.string.info_source_drawing)
+                Loc.s(R.string.pvcf_src_tee) + "\n" + Loc.s(R.string.info_source_drawing)
             )
         } else {
             UiModel(
                 title, subtitle,
-                Diagram(mode = DiagramMode.PVC_SOCKET, d1 = r.d, d2 = r.d, a = r.socketL, b = r.socketDepth, c = r.socketBore, e = r.gap),
+                Diagram(mode = DiagramMode.PVC_SOCKET, d1 = Units.conv(r.d), d2 = Units.conv(r.d), a = Units.conv(r.socketL), b = Units.conv(r.socketDepth), c = Units.conv(r.socketBore), e = Units.conv(r.gap)),
                 listOf(
-                    "호칭경" to "$size mm",
-                    "외경 D" to mm(r.d),
-                    "전장 L" to mm(r.socketL),
-                    "소켓 깊이 l" to mm(r.socketDepth),
-                    "소켓 입구내경 d1" to mm(r.socketBore),
-                    "파이프 끝 간격 Z" to mm(r.gap),
-                    "기준 규격" to "JIS K 6743:2016 表8"
+                    Loc.s(R.string.row_nominal) to Loc.f(R.string.size_label_mm, "$size"),
+                    Loc.s(R.string.row_od_d2) to mm(r.d),
+                    Loc.s(R.string.row_length_l) to mm(r.socketL),
+                    Loc.s(R.string.row_socket_depth) to mm(r.socketDepth),
+                    Loc.s(R.string.row_socket_bore) to mm(r.socketBore),
+                    Loc.s(R.string.row_gap_z) to mm(r.gap),
+                    Loc.s(R.string.row_standard) to t("JIS K 6743:2016 表8")
                 ),
-                "PVC TS 소켓(Socket) · JIS K 6743:2016 表8·表6 (A형)\nZ = L − 2l 계산값\n" + getString(R.string.info_source_drawing)
+                Loc.s(R.string.pvcf_src_sock) + "\n" + Loc.s(R.string.info_source_drawing)
             )
         }
     }
 
     private fun buildSwFittingModel(): UiModel {
         val isTee = fitType == "티"
-        val title = "${size}A · STS 소켓 ${if (isTee) "티" else "카플링"}"
-        val subtitle = if (isTee) "소켓용접(SW) · JIS B 2316:2017 表5 Sch80" else "소켓용접(SW) · JIS B 2316:2017 表6 Sch80"
+        val title = Loc.f(R.string.swf_title, "$size", Loc.s(if (isTee) R.string.fit_tee else R.string.fit_coupling))
+        val subtitle = Loc.s(if (isTee) R.string.swf_sub_tee else R.string.swf_sub_sock)
         val s = PipeRepository.sw[size]
-            ?: return noSpec(title, subtitle, "${size}A 소켓용접 ${if (isTee) "티" else "카플링"}은 JIS B 2316:2017 표에 없습니다.\n(검증된 규격: 15~80A)", "기준: JIS B 2316:2017")
+            ?: return noSpec(title, subtitle, Loc.f(R.string.swf_no, "$size", Loc.s(if (isTee) R.string.fit_tee else R.string.fit_coupling)), Loc.f(R.string.src_ref, "JIS B 2316:2017"))
         return if (isTee) {
             UiModel(
                 title, subtitle,
-                Diagram(mode = DiagramMode.SW_TEE, d1 = s.o90, d3 = s.o90, d2 = s.s, a = s.g90, b = s.g90, c = s.l90),
+                Diagram(mode = DiagramMode.SW_TEE, d1 = Units.conv(s.o90), d3 = Units.conv(s.o90), d2 = Units.conv(s.s), a = Units.conv(s.g90), b = Units.conv(s.g90), c = Units.conv(s.l90)),
                 listOf(
-                    "호칭경" to "${size}A (${PipeRepository.steelB(size)})",
-                    "적용 강관 OD" to mm(s.od),
-                    "소켓 내경 S" to mm(s.s),
-                    "소켓 깊이(최소) C" to mm(s.depth),
-                    "중심~소켓바닥 G" to mm(s.g90),
-                    "중심~끝 L (참고)" to mm(s.l90),
-                    "소켓 외경 O" to mm(s.o90),
-                    "기준 규격" to "JIS B 2316:2017 表5 Sch80"
+                    Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", PipeRepository.steelB(size)),
+                    Loc.s(R.string.row_applied_od) to mm(s.od),
+                    Loc.s(R.string.row_socket_id_s) to mm(s.s),
+                    Loc.s(R.string.row_socket_depth_c) to mm(s.depth),
+                    Loc.s(R.string.row_center_socket_g) to mm(s.g90),
+                    Loc.s(R.string.row_center_end_l_ref) to mm(s.l90),
+                    Loc.s(R.string.row_socket_od_o) to mm(s.o90),
+                    Loc.s(R.string.row_standard) to t("JIS B 2316:2017 表5 Sch80")
                 ),
-                "소켓용접 티(SW Tee) · JIS B 2316:2017 表5 (Sch80)\n소켓 깊이 C는 JIS 최소값, 중심~끝 L은 JIS B 2316 Sch80 제조사 카탈로그 값입니다.\n" + getString(R.string.info_source_drawing)
+                Loc.s(R.string.sw_src90) + "\n" + Loc.s(R.string.info_source_drawing)
             )
         } else {
             UiModel(
                 title, subtitle,
-                Diagram(mode = DiagramMode.SW_SOCKET, d1 = s.couplingO, d2 = s.s, a = s.couplingL, b = s.depth, c = s.couplingE),
+                Diagram(mode = DiagramMode.SW_SOCKET, d1 = Units.conv(s.couplingO), d2 = Units.conv(s.s), a = Units.conv(s.couplingL), b = Units.conv(s.depth), c = Units.conv(s.couplingE)),
                 listOf(
-                    "호칭경" to "${size}A (${PipeRepository.steelB(size)})",
-                    "외경 O" to mm(s.couplingO),
-                    "전장 L" to mm(s.couplingL),
-                    "소켓 내경 S" to mm(s.s),
-                    "소켓 깊이(최소) C" to mm(s.depth),
-                    "소켓 바닥간 거리 E" to mm(s.couplingE),
-                    "기준 규격" to "JIS B 2316:2017 表6 Sch80"
+                    Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", PipeRepository.steelB(size)),
+                    Loc.s(R.string.row_od_o) to mm(s.couplingO),
+                    Loc.s(R.string.row_length_l) to mm(s.couplingL),
+                    Loc.s(R.string.row_socket_id_s) to mm(s.s),
+                    Loc.s(R.string.row_socket_depth_c) to mm(s.depth),
+                    Loc.s(R.string.row_coupling_e) to mm(s.couplingE),
+                    Loc.s(R.string.row_standard) to t("JIS B 2316:2017 表6 Sch80")
                 ),
-                "소켓용접 카플링(Full Coupling) · JIS B 2316:2017 表6 (Sch80)\n" + getString(R.string.info_source_drawing)
+                Loc.s(R.string.swf_src_sock) + "\n" + Loc.s(R.string.info_source_drawing)
             )
         }
     }
 
-    // ---------------------------------------------------------------- 플랜지
+    // ---------------------------------------------------------------- 플랜지 (JIS/KS)
     private fun buildFlangeModel(): UiModel {
         val b = PipeRepository.steelB(size)
-        val title = "${size}A · $flangeK 플랜지"
-        val subtitle = "JIS B 2220:2012 · $flangeK"
+        val title = Loc.f(R.string.flange_title, "$size", flangeK)
+        val subtitle = Loc.f(R.string.flange_sub, flangeK)
         val row = PipeRepository.flanges[flangeK]?.get(size)
-            ?: return noSpec(title, subtitle, "${size}A $flangeK 플랜지는 JIS B 2220:2012 표에 없습니다.", "기준: JIS B 2220:2012")
+            ?: return noSpec(title, subtitle, Loc.f(R.string.flange_no, "$size", flangeK), Loc.f(R.string.src_ref, "JIS B 2220:2012"))
         return UiModel(
             title, subtitle,
             Diagram(
                 mode = DiagramMode.FLANGE,
-                d1 = row.d, d2 = row.c, d3 = row.odPipe,
-                h = row.h, t = row.t, n = row.n
+                d1 = Units.conv(row.d), d2 = Units.conv(row.c), d3 = Units.conv(row.odPipe),
+                h = Units.conv(row.h), t = Units.conv(row.t), n = row.n
             ),
             listOf(
-                "호칭경" to "${size}A (${b})",
-                "외경 D" to mm(row.d),
-                "볼트 원 PCD C" to mm(row.c),
-                "볼트 구멍" to "${row.n}개 × Ø${fmt(row.h)}",
-                "두께 t" to mm(row.t),
-                "볼트 호칭" to row.bolt,
-                "적용 관 외경" to mm(row.odPipe),
-                "기준 규격" to "JIS B 2220:2012 $flangeK"
+                Loc.s(R.string.row_nominal) to Loc.f(R.string.nominal_a_val, "$size", b),
+                Loc.s(R.string.row_od_d) to mm(row.d),
+                Loc.s(R.string.row_pcd_c) to mm(row.c),
+                Loc.s(R.string.row_bolt_holes) to Loc.f(R.string.bolt_holes_val, row.n, mm(row.h)),
+                Loc.s(R.string.row_thickness_t) to mm(row.t),
+                Loc.s(R.string.row_bolt_size) to row.bolt,
+                Loc.s(R.string.row_pipe_od) to mm(row.odPipe),
+                Loc.s(R.string.row_standard) to "JIS B 2220:2012 $flangeK"
             ),
-            "JIS B 2220:2012 $flangeK 강제관 플랜지 (표14/15/18)\n" + getString(R.string.info_source_drawing)
+            Loc.f(R.string.flange_src, flangeK) + "\n" + Loc.s(R.string.info_source_drawing)
         )
     }
 }

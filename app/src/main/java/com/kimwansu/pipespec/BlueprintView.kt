@@ -141,10 +141,11 @@ class BlueprintView @JvmOverloads constructor(
         canvas.translate(ox, oy)
         canvas.scale(scale, scale)
         drawGrid(canvas)
+        text(canvas, if (AppState.metric) "mm" else "in", 980f, 48f, pTextSmall, Paint.Align.RIGHT)
 
         val d = dia
         when (d.mode) {
-            DiagramMode.NONE -> drawNoSpec(canvas, d.noSpecMsg.ifEmpty { "표시할 규격이 없습니다." })
+            DiagramMode.NONE -> drawNoSpec(canvas, d.noSpecMsg.ifEmpty { Loc.s(R.string.bp_no_spec_default) })
             DiagramMode.PIPE -> drawPipeSection(canvas, d.d1, d.d2, d.t, d.note)
             DiagramMode.ELBOW90, DiagramMode.PVC_ELBOW90, DiagramMode.SW_ELBOW90 -> {
                 val r = if (d.rMm > 0.0) d.rMm else d.a
@@ -243,7 +244,7 @@ class BlueprintView @JvmOverloads constructor(
 
     private fun drawNoSpec(c: Canvas, msg: String) {
         val cx = 500f
-        text(c, "규격 없음", cx, 330f, pTextWarn)
+        text(c, Loc.s(R.string.no_spec_title), cx, 330f, pTextWarn)
         val lines = msg.split("\n")
         var y = 400f
         for (line in lines) {
@@ -338,7 +339,7 @@ class BlueprintView @JvmOverloads constructor(
 
         // 소켓 깊이 보조 표기 (SW/PVC)
         if (b > 0.0) {
-            text(c, "소켓 깊이 ${fmt(b)}", 820f, 690f, pTextSmall, Paint.Align.CENTER)
+            text(c, Loc.f(R.string.bp_socket_depth, fmt(b)), 820f, 690f, pTextSmall, Paint.Align.CENTER)
         }
     }
 
@@ -393,7 +394,7 @@ class BlueprintView @JvmOverloads constructor(
         dimH(c, cx + Ri, cx + Ro, cy - 78f, "ØD ${fmt(od)}", cy, cy)
 
         if (b > 0.0) {
-            text(c, "소켓 깊이 ${fmt(b)}", 800f, 690f, pTextSmall, Paint.Align.CENTER)
+            text(c, Loc.f(R.string.bp_socket_depth, fmt(b)), 800f, 690f, pTextSmall, Paint.Align.CENTER)
         }
     }
 
@@ -503,7 +504,7 @@ class BlueprintView @JvmOverloads constructor(
             path.lineTo(left, bot1)
             path.close()
             c.drawLine(left - 55f, cy, right + 55f, cy, pCenter)
-            text(c, "동심 (E = 0)", 500f, 695f, pTextSmall)
+            text(c, Loc.s(R.string.bp_concentric), 500f, 695f, pTextSmall)
         } else {
             // 편심: 바닥을 일직선으로 맞춘 형상 (FOB)
             val top2 = bot1 - h2
@@ -522,7 +523,7 @@ class BlueprintView @JvmOverloads constructor(
             c.drawLine(ex, cy, ex, cy2, pDim)
             arrow(c, ex, cy, -90f)
             arrow(c, ex, cy2, 90f)
-            text(c, "편심량 E = ${fmt(e)} mm", 500f, 712f, pTextDim)
+            text(c, Loc.f(R.string.bp_eccentricity, fmt(e), if (AppState.metric) "mm" else "in"), 500f, 712f, pTextDim)
         }
         c.drawPath(path, pFill)
         c.drawPath(path, pObject)
@@ -628,7 +629,7 @@ class BlueprintView @JvmOverloads constructor(
         c.drawLine(sx, 150f, sx, cy - halfD, pExt)
         c.drawLine(sx + tpx, 150f, sx + tpx, cy - halfD, pExt)
         text(c, "t ${fmt(thick)}", midX, 132f, pTextDim)
-        text(c, "측면", midX, cy + halfD + 40f, pTextSmall)
+        text(c, Loc.s(R.string.bp_side_view), midX, cy + halfD + 40f, pTextSmall)
     }
 
     // ================================================================ 9. PVC TS 소켓 / SW 카플링 (직선 소켓)
@@ -771,7 +772,7 @@ class BlueprintView @JvmOverloads constructor(
         text(c, "D ${fmt(dMm)}", (p1dx + p2dx) / 2f + nx * 36f, (p1dy + p2dy) / 2f + ny * 36f, pTextDim, Paint.Align.CENTER, angDeg)
 
         // 절단 길이 라벨 (대각 안쪽)
-        text(c, "절단 ${fmt(cutMm)}", (t1bx + t2ax) / 2f - nx * 48f, (t1by + t2ay) / 2f - ny * 48f, pTextDim, Paint.Align.CENTER, angDeg)
+        text(c, Loc.f(R.string.bp_cut, fmt(cutMm)), (t1bx + t2ax) / 2f - nx * 48f, (t1by + t2ay) / 2f - ny * 48f, pTextDim, Paint.Align.CENTER, angDeg)
 
         // H (엘보 중심~끝)
         text(c, "H ${fmt(hMm)}", t1ax, yLow + 56f, pTextSmall)

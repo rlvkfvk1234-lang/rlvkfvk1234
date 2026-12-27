@@ -1,42 +1,388 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">배관 규격</string>
-    <string name="app_tagline">배관 규격 도면</string>
-
-    <!-- ============================================================
-         AdMob 광고 ID — 실제 ID 적용 (2026-12-25)
-         - admob_app_id    : AdMob 앱 ID  (배관 규격 · pub-8350312636758479)
-         - admob_banner_id : 하단 배너 광고 단위 ID (배관 규격 하단 배너)
-         ============================================================ -->
+    <!-- 배관 규격 1.0.4 — 한국어 기본 리소스 (values-en: English, values-hi: हिन्दी) -->
     <string name="admob_app_id" translatable="false">ca-app-pub-8350312636758479~3319136044</string>
     <string name="admob_banner_id" translatable="false">ca-app-pub-8350312636758479/3098489248</string>
-
-    <string name="tab_pipe">강관</string>
+    <string name="ad_failed">광고를 불러오지 못했어요 (오프라인에서도 규격 조회는 정상 동작)</string>
+    <string name="app_name">배관 규격</string>
+    <string name="app_tagline">배관 규격 도면</string>
+    <string name="asme_cs_name">탄소강</string>
+    <string name="asme_elbow_no">NPS %1$s 엘보 규격이 없습니다.</string>
+    <string name="asme_elbow_no_sr45">NPS %1$s · ASME B16.9에는 45° 숏(Short) 엘보가 없습니다.\n롱(Long)을 선택해 주세요.</string>
+    <string name="asme_elbow_no_sr90">NPS %1$s · ASME B16.9 short radius(90° SR)는 NPS 1~24에만 규정되어 있습니다.\n롱(Long)을 선택해 주세요.</string>
+    <string name="asme_elbow_src45">45° %1$s 엘보(45E) · ASME B16.9-2018 Table 6.1-1</string>
+    <string name="asme_elbow_src90">90° %1$s 엘보(90E) · ASME B16.9-2018 Table 6.1-1 (LR) / Table 6.1-4 (SR)</string>
+    <string name="asme_elbow_sub">맞대기 용접 · ASME B16.9-2018 · %1$s</string>
+    <string name="asme_elbow_title">NPS %1$s\" · %2$s° %3$s 엘보</string>
+    <string name="asme_fit_no_msg">ASME B16.9 이음쇠(티·레듀샤·캡) 치수는 이 버전에 수록되지 않았습니다.\nJIS/KS로 전환하면 규격을 볼 수 있습니다.</string>
+    <string name="asme_fit_title">NPS %1$s\" · %2$s</string>
+    <string name="asme_flange_no">NPS %1$s Class %2$s 플랜지는 ASME B16.5 표에 없습니다.</string>
+    <string name="asme_flange_src">ASME B16.5 Class %1$s (NPS 1/2~24) · 플랜지 최소두께 tf는 raised face 제외값\n토크 값은 수록하지 않습니다 — 현장 설계서·제조사 기준을 따르세요.</string>
+    <string name="asme_flange_sub">ASME B16.5 · Class %1$s</string>
+    <string name="asme_flange_title">NPS %1$s\" · ASME B16.5 Class %2$s 플랜지</string>
+    <string name="asme_nps_val">NPS %1$s\"</string>
+    <string name="asme_pipe_no">NPS %1$s %2$s는 %3$s 표에 없습니다.</string>
+    <string name="asme_pipe_src_cs">ASME B36.10M-2018 Table 2.1 (탄소강) · 단위중량 W = 0.02466 × t × (OD − t) 계산값</string>
+    <string name="asme_pipe_src_ss">ASME B36.19M-2018 Table 2.1 (스테인리스) · 단위중량 W = 0.02491 × t × (OD − t) 계산값</string>
+    <string name="asme_pipe_title">NPS %1$s\" · %2$s 배관 (%3$s)</string>
+    <string name="asme_ss_name">스테인리스</string>
+    <string name="bolt_class_asme">플랜지 등급 (ASME B16.5)</string>
+    <string name="bolt_class_jis">플랜지 등급 (JIS B 2220:2012)</string>
+    <string name="bolt_clearance">볼트 구멍 여유 (h − d)</string>
+    <string name="bolt_count_val">%1$d개</string>
+    <string name="bolt_dia_val">%1$s\" · %2$s</string>
+    <string name="bolt_flange_info">%1$sA (%2$s) · %3$s</string>
+    <string name="bolt_flange_info_asme">NPS %1$s\" · Class %2$s</string>
+    <string name="bolt_hole_fmt">Ø%1$s × %2$d개</string>
+    <string name="bolt_holes_val">%1$d개 × Ø%2$s</string>
+    <string name="bolt_info_title">볼트 정보 · %1$sA %2$s</string>
+    <string name="bolt_info_title_asme">볼트 정보 · NPS %1$s\" Class %2$s</string>
+    <string name="bolt_no_spec">이 조합은 JIS B 2220:2012 표에 없습니다. 다른 등급·호칭을 선택하세요.</string>
+    <string name="bolt_no_spec_asme">이 조합은 ASME B16.5 표에 없습니다. 다른 등급·호칭을 선택하세요.</string>
+    <string name="bolt_table_asme_desc">ASME B18.2.2 heavy hex nut 기본 맞변(F) — B16.5 Class 150/300 플랜지 볼트(1/2\"~1-5/8\")용. 출처: ASME B18.2.2 표.</string>
+    <string name="bolt_table_asme_title">중육각너트 맞변 참고표 (ASME B18.2.2)</string>
+    <string name="bolt_table_jis_desc">단위 mm. 본체 = KS B 1002·1012 / ISO 4014·4032 계열 · 부속서 = 구 JIS·DIN 계열(국내 철물점·볼트상 시중 유통). 출처: KS B 1002:2001 / KS B 1012 본체·부속서 표, JIS B 1180:2014.</string>
+    <string name="bolt_table_jis_title">스패너 대변 참고표 (KS B 1002 · KS B 1012)</string>
+    <string name="bolt_wrench_annex">스패너·복스 대변 — 부속서(구 JIS·시중)</string>
+    <string name="bolt_wrench_body">스패너·복스 대변 — 본체(ISO·KS B 1002/1012)</string>
+    <string name="bolt_wrench_both">본체 %1$s · 부속서 %2$s</string>
+    <string name="bolt_wrench_desc">스패너 대변은 볼트 머리·너트의 맞변(대변) 거리입니다. M10·M12·M14·M22는 본체(ISO)와 부속서(구 JIS형·시중 유통) 값이 다르므로 실물 볼트 머리·너트 대변을 확인하세요.</string>
+    <string name="bolt_wrench_desc_asme">ASME B16.5 플랜지 볼트는 stud bolt·중육각너트(ASME B18.2.2) 조합이 표준입니다. 맞변(AF)은 너트 대변 기준이며, 스패너는 AF에 맞는 인치 사이즈를 사용합니다.</string>
+    <string name="bp_concentric">동심 (E = 0)</string>
+    <string name="bp_cut">절단 %1$s</string>
+    <string name="bp_eccentricity">편심량 E = %1$s %2$s</string>
+    <string name="bp_no_spec_default">표시할 규격이 없습니다.</string>
+    <string name="bp_side_view">측면</string>
+    <string name="bp_socket_depth">소켓 깊이 %1$s</string>
+    <string name="calc_bolt_desc">기존 JIS B 2220 5K/10K/20K 플랜지 규격의 볼트 호칭·개수·구멍과 KS B 1002·1012 육각볼트·너트의 스패너 대변거리(mm)를 보여줍니다.</string>
+    <string name="calc_bolt_desc_asme">ASME B16.5 Class 150/300 플랜지의 OD·PCD·볼트 개수·볼트경·구멍과 ASME B18.2.2 중육각너트 맞변(AF)을 보여줍니다. 토크 값은 수록하지 않습니다.</string>
+    <string name="calc_bolt_title">🔩 플랜지 볼트·스패너 참고</string>
+    <string name="calc_ins_desc">배관 외경·보온재 두께·배관 길이로 보온 외경, 보온 외표면적(m²), 참고 체적(m³)을 계산합니다.</string>
+    <string name="calc_ins_title">💧 보온 물량 계산</string>
+    <string name="calc_lift_desc">파이프 재질·외경·두께·길이로 단위중량과 총 중량을 구하고, 2점 양중 줄걸이 사잇각에 따른 1줄당 장력과 참고 샤클 WLL 등급을 계산합니다.</string>
+    <string name="calc_lift_title">🏗️ 양중·샤클 허용하중(WLL) 계산기</string>
+    <string name="calc_offset_desc">기존 앱의 JIS B 2311/2312 엘보 표값(45°/90°, 롱/숏)으로 엘보 2개 공제량과 실제 파이프 절단 길이를 계산합니다. ASME/ANSI로 바꾸면 ASME B16.9 엘보로 계산합니다.</string>
+    <string name="calc_offset_title">📐 오프셋·절단길이 계산기</string>
+    <string name="calc_tab_bolt">🔩\n볼트·스패너</string>
+    <string name="calc_tab_lift">🏗️\n양중·샤클</string>
+    <string name="calc_tab_offset">📐\n오프셋·절단</string>
+    <string name="calc_tab_weld">💧\n용접·보온</string>
+    <string name="calc_weld_desc">관경(B, 인치) × 용접 개소(포인트)를 목록으로 추가해 총 Inch-Dia를 합산합니다. (예: 4B × 5개소 = 20 ID)</string>
+    <string name="calc_weld_title">💧 용접 인치수 (Inch-Dia)</string>
+    <string name="cap_no">%1$sA 캡 규격이 없습니다.</string>
+    <string name="cap_src">캡(Cap) · JIS B 2312:2015 表11 (두께가 한계 두께를 넘으면 E1 적용)</string>
+    <string name="cap_sub">맞대기 용접 · JIS B 2312:2015 表11</string>
+    <string name="cap_title">%1$sA · 캡</string>
+    <string name="elbow_no_180">%1$sA 180° 엘보는 JIS B 2312:2015 표10에 규정이 없습니다.\n(15A~350A까지 규정)</string>
+    <string name="elbow_no_short45">%1$sA 숏(Short) 45° 엘보는 JIS B 2312 표10에 규정이 없습니다.\n롱(Long)을 선택해 주세요.</string>
+    <string name="elbow_no_short90">%1$sA 숏(Short) 90° 엘보는 JIS B 2312 표10에 규정이 없습니다.\n롱(Long)을 선택해 주세요.</string>
+    <string name="elbow_no_spec">%1$sA 엘보 규격이 없습니다.</string>
+    <string name="elbow_src180">180° %1$s 엘보(180E) · JIS B 2312:2015 表10</string>
+    <string name="elbow_src45">45° %1$s 엘보(45E) · JIS B 2312:2015 表10</string>
+    <string name="elbow_src90">90° %1$s 엘보(90E) · JIS B 2312:2015 表10 / JIS B 2311:2015 表7</string>
+    <string name="elbow_sub">맞대기 용접 · JIS B 2311 / B 2312 · %1$s</string>
+    <string name="elbow_title">%1$sA · %2$s° 엘보 (%3$s)</string>
+    <string name="fav_add">☆</string>
+    <string name="fav_add_desc">즐겨찾기 추가</string>
+    <string name="fav_added">★</string>
+    <string name="fav_elbow">엘보 %1$s %2$s° %3$s</string>
+    <string name="fav_elbow_asme">ASME 엘보 NPS %1$s %2$s° %3$s</string>
+    <string name="fav_elbow_pvc">PVC 엘보 %1$s %2$s°</string>
+    <string name="fav_elbow_sw">STS 소켓 엘보 %1$s %2$s°</string>
+    <string name="fav_fit_asme">ASME NPS %1$s %2$s</string>
+    <string name="fav_fit_cap">캡 %1$s</string>
+    <string name="fav_fit_pvc">PVC %1$s %2$s</string>
+    <string name="fav_fit_red">%1$s 레듀샤 %2$s×%3$sA</string>
+    <string name="fav_fit_sw">STS 소켓 %1$s %2$s</string>
+    <string name="fav_fit_tee_eq">동경티 %1$s</string>
+    <string name="fav_fit_tee_red">이경티 %1$s×%2$sA</string>
+    <string name="fav_flange">플랜지 %1$s %2$sA</string>
+    <string name="fav_flange_asme">ASME 플랜지 Class %1$s NPS %2$s</string>
+    <string name="fav_pipe_asme">%1$s 배관 NPS %2$s %3$s</string>
+    <string name="fav_pipe_pvc">PVC %1$s %2$s</string>
+    <string name="fav_pipe_spp">%1$s 강관 %2$s</string>
+    <string name="fav_pipe_stpg">%1$s 강관 %2$s %3$s</string>
+    <string name="fav_pipe_sts">%1$s 강관 %2$s %3$s</string>
+    <string name="fav_remove_desc">즐겨찾기 해제</string>
+    <string name="fit_cap">캡</string>
+    <string name="fit_conc">동심(Concentric)</string>
+    <string name="fit_coupling">카플링</string>
+    <string name="fit_ecc">편심(Eccentric)</string>
+    <string name="fit_equal">동경(Equal)</string>
+    <string name="fit_reducer">레듀샤</string>
+    <string name="fit_reducing">이경(Reducing)</string>
+    <string name="fit_socket">소켓</string>
+    <string name="fit_tee">티</string>
+    <string name="flange_class_n">Class %1$s</string>
+    <string name="flange_no">%1$sA %2$s 플랜지는 JIS B 2220:2012 표에 없습니다.</string>
+    <string name="flange_src">JIS B 2220:2012 %1$s 강제관 플랜지 (표14/15/18)</string>
+    <string name="flange_sub">JIS B 2220:2012 · %1$s</string>
+    <string name="flange_title">%1$sA · %2$s 플랜지</string>
+    <string name="grp_asme_cs">탄소강 (B36.10M)</string>
+    <string name="grp_asme_ss">스테인리스 (B36.19M)</string>
+    <string name="grp_bw">강관·STS 맞대기</string>
+    <string name="grp_pvcts">PVC TS</string>
+    <string name="grp_sts">STS(스테인리스)</string>
+    <string name="grp_sw">STS 소켓(SW)</string>
+    <string name="info_source_drawing">도면은 치수 비율을 반영한 정면 개략도(벡터 CAD)입니다. 실제 제작·발주는 규격 원문과 제조사 도면을 확인하세요.</string>
+    <string name="info_source_pvc">단위중량은 ρ·π/4·(OD² − ID²) 계산값 (경질 PVC ρ = 1.43 g/cm³)</string>
+    <string name="info_source_steel">단위중량은 W = 0.02466 × t × (OD − t) 계산값 (탄소강, KS D 3507·JIS G 3452·JIS G 3454)</string>
+    <string name="info_source_sts">단위중량은 W = 0.02491 × t × (OD − t) 계산값 (스테인리스, JIS G 3459)</string>
+    <string name="info_title">치수 정보</string>
+    <string name="ins_err_input">외경·보온재 두께·길이를 0보다 큰 값으로 입력하세요.</string>
+    <string name="ins_formula_desc">보온 외경 = OD + 2t · 보온 외표면적 = π × 보온 외경 × 길이 · 보온재 체적 = π/4 × (보온 외경² − OD²) × 길이 · 보온 외경 기준 원통 체적 = π/4 × 보온 외경² × 길이</string>
+    <string name="ins_len_echo">입력 길이 %1$s 기준</string>
+    <string name="ins_len_label">배관 길이 (%1$s)</string>
+    <string name="ins_od_label">배관 외경 OD (%1$s)</string>
+    <string name="ins_row_area">보온 외표면적</string>
+    <string name="ins_row_cyl">보온 외경 기준 원통 체적</string>
+    <string name="ins_row_od">보온 외경 (OD + 2t)</string>
+    <string name="ins_row_unit_area">단위 길이당 외표면적</string>
+    <string name="ins_row_vol">보온재 체적 (단면적 × 길이)</string>
+    <string name="ins_sec_size">배관 구경 선택 (외경 자동 입력)</string>
+    <string name="ins_thick_label">보온재 두께 (%1$s)</string>
+    <string name="lang_btn_en">EN</string>
+    <string name="lang_btn_hi">हिन्दी</string>
+    <string name="lang_btn_ko">한국어</string>
+    <string name="lang_en">English</string>
+    <string name="lang_hi">हिन्दी</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_menu_title">언어 선택</string>
+    <string name="lift_badge_caution">⚠ 주의 — 사잇각 %1$s° (90° 초과)</string>
+    <string name="lift_badge_danger">⛔ 위험 — 사잇각 %1$s° (120° 이상)</string>
+    <string name="lift_badge_ok">✔ 양호 — 사잇각 %1$s° (90° 이하)</string>
+    <string name="lift_err_input">외경·두께·길이를 올바르게 입력하세요. (외경 &gt; 2 × 두께, 모두 0보다 커야 함)</string>
+    <string name="lift_footnote">단위중량 = ρ × π/4 × (OD² − ID²) / 1000 (kg/m), ID = OD − 2t · 1줄당 장력 T = W / (2·cos(θ/2)), θ는 두 줄 사이 사잇각 · 필요 최소 WLL = T × %1$s (참고 여유율 50%%) 이상인 표준 샤클 WLL 등급 추천 · WLL 등급: Crosby G-209/G-2130 카탈로그(0.33~55 t). 사잇각 90° 초과 주의 · 120° 이상 위험.</string>
+    <string name="lift_len_label">길이 (%1$s)</string>
+    <string name="lift_od_label">외경 OD (%1$s)</string>
+    <string name="lift_row_angle">사잇각 θ</string>
+    <string name="lift_row_angle_val">%1$s°</string>
+    <string name="lift_row_factor">장력 계수 k = 1 / (2·cos(θ/2))</string>
+    <string name="lift_row_factor_val">%1$s × W</string>
+    <string name="lift_row_id">내경 ID (OD − 2t)</string>
+    <string name="lift_row_mat">재질 · 비중</string>
+    <string name="lift_row_mat_val">%1$s · %2$s g/cm³</string>
+    <string name="lift_row_od_t">외경 × 두께</string>
+    <string name="lift_row_od_t_val">Ø%1$s × %2$s</string>
+    <string name="lift_row_req_wll">필요 최소 WLL (T × 1.5 여유율)</string>
+    <string name="lift_row_req_wll_val">%1$s · %2$s t</string>
+    <string name="lift_row_shackle">참고 샤클 WLL 등급</string>
+    <string name="lift_row_shackle_over">표준 등급(55 t) 초과 — 제조사 카탈로그 확인</string>
+    <string name="lift_row_shackle_val">%1$s t (%2$s) 이상</string>
+    <string name="lift_row_tension">1줄당 장력 T = W × k</string>
+    <string name="lift_row_total">총 중량 W (%1$s)</string>
+    <string name="lift_row_total_val">%1$s (%2$s t)</string>
+    <string name="lift_sec_angle">2점 양중 사잇각 (두 줄 사이 각)</string>
+    <string name="lift_sec_material">재질 · 비중 (g/cm³)</string>
+    <string name="lift_sec_pipe">파이프 규격에서 선택 (외경·두께 자동 입력 · 직접 수정 가능)</string>
+    <string name="lift_selected">선택: %1$s %2$s · 외경 Ø%3$s</string>
+    <string name="lift_t_label">두께 t (%1$s)</string>
+    <string name="mat_cs">탄소강 CS</string>
+    <string name="mode_calc">🧮 현장 계산기</string>
+    <string name="mode_lookup">📘 규격 조회</string>
+    <string name="next_size_desc">큰 호칭</string>
+    <string name="no_spec_body">이 조합은 공식 KS/JIS 규격표에 규정이 없습니다.\n다른 호칭경이나 타입을 선택해 주세요.</string>
+    <string name="no_spec_body_asme">이 조합은 ASME/ANSI 규격표에 없습니다.\n다른 호칭경이나 타입을 선택해 주세요.</string>
+    <string name="no_spec_title">규격 없음</string>
+    <string name="nominal_a_val">%1$sA (%2$s)</string>
+    <string name="note_unit_weight">단위중량 %1$s</string>
+    <string name="notice_lifting">※ 참고용 계산치입니다. 실제 양중 시 인증 샤클 WLL 각인 및 현장 안전관리자 기준을 따르세요.</string>
+    <string name="notice_offset">※ 45°·90° 및 롱(L)/숏(S) 엘보 종류에 따라 치수가 다릅니다. 절단 전 실물 엘보 치수를 반드시 확인하세요.</string>
+    <string name="notice_torque">※ 조임 토크는 볼트 재질·윤활·가스켓 사양에 따라 다르므로 현장 설계서·제조사 기준을 따르세요.</string>
+    <string name="nut_af_val">%1$s\" · %2$s</string>
+    <string name="off_angle_field">각도 (%1$s~%2$s°)</string>
+    <string name="off_cmp_2h">엘보 2개 공제 2H (%1$s)</string>
+    <string name="off_cmp_cut">절단 길이 (%1$s)</string>
+    <string name="off_cmp_diag">대각 중심거리 D = %1$s · 표기: 롱(Long) / 숏(Short)</string>
+    <string name="off_cmp_h">중심~끝 H (%1$s)</string>
+    <string name="off_cmp_long_impossible"> 롱(Long)은 절단 불가(2H &gt; D).</string>
+    <string name="off_cmp_need_input">각도와 입력값을 올바르게 입력하면 롱(L)·숏(S) 비교값이 표시됩니다.</string>
+    <string name="off_cmp_no_both">%1$s %2$s° 엘보 규격이 없습니다.</string>
+    <string name="off_cmp_no_short">%1$sA %2$s° 숏(Short) 엘보는 JIS B 2311/2312 표에 규정이 없습니다.</string>
+    <string name="off_cmp_no_short_asme">NPS %1$s · %2$s° 숏(Short) 엘보는 ASME B16.9 표에 규정이 없습니다.</string>
+    <string name="off_cmp_none">비교할 엘보 규격이 없습니다.</string>
+    <string name="off_cmp_short_impossible"> 숏(Short)도 절단 불가(2H &gt; D).</string>
+    <string name="off_cmp_short_longer">숏(Short) 절단이 롱(Long)보다 %1$s 더 깁니다.</string>
+    <string name="off_cmp_title">롱(L) vs 숏(S) 비교</string>
+    <string name="off_cut_impossible_desc">2H가 D보다 커서 절단 길이가 0 이하입니다. 단차를 키우거나 숏(Short)·다른 각도를 선택하세요.</string>
+    <string name="off_cut_impossible_val">%1$s (절단 불가)</string>
+    <string name="off_diagram_desc">도식은 이해를 돕기 위한 개략도(치수 비율 반영)입니다. 노란색 구간이 실제로 절단할 파이프 길이입니다.</string>
+    <string name="off_diagram_title">오프셋 도식</string>
+    <string name="off_err_angle">엘보 각도를 %1$s°~%2$s° 사이로 입력하세요.</string>
+    <string name="off_err_input">%1$s를 0보다 큰 값(%2$s)으로 입력하세요.</string>
+    <string name="off_field_d">중심~중심 D (%1$s)</string>
+    <string name="off_field_s">단차 S (%1$s)</string>
+    <string name="off_footnote">반올림 규칙: 표시는 소수 첫째 자리 반올림(.05는 올림), 계산은 반올림 전 원값 사용. H는 JIS B 2311/2312 표값(45°=H, 90°=F), 임의 각도는 H = R·tan(θ/2) (R = 90° 중심~끝). ASME는 B16.9 표값을 씁니다.</string>
+    <string name="off_formula_desc">계산: D = %1$s %2$s %3$s° = %4$s · 절단 = D − 2H = %5$s − %6$s = %7$s</string>
+    <string name="off_no_elbow_asme">NPS %1$s · %2$s° %3$s 엘보는 ASME B16.9 표에 없습니다.\n롱(Long) 엘보를 선택하거나 다른 구경·각도를 선택하세요.</string>
+    <string name="off_no_elbow_jis">%1$sA %2$s° %3$s 엘보는 JIS B 2311/2312 표에 없습니다.\n롱(Long) 엘보를 선택하거나 다른 구경·각도를 선택하세요.</string>
+    <string name="off_none_angle">엘보 각도를 확인하세요.\n(임의 각도 %1$s° ~ %2$s°)</string>
+    <string name="off_none_cut">절단 불가: 2H(%1$s) &gt; D(%2$s)\n단차를 키우거나 숏(Short)·다른 각도를 선택하세요.</string>
+    <string name="off_none_input">입력값을 확인하세요.\n0보다 큰 %1$s 값을 입력하세요.</string>
+    <string name="off_note_diagram">%1$s° %2$s · H %3$s · 공제 %4$s · 절단 %5$s</string>
+    <string name="off_result_title">계산 결과</string>
+    <string name="off_row_cut">실제 파이프 절단 길이</string>
+    <string name="off_row_deduct">엘보 2개 공제 2H</string>
+    <string name="off_row_deduct_val">2 × %1$s = %2$s</string>
+    <string name="off_row_diag">대각 중심거리 D</string>
+    <string name="off_row_diag_eq">대각 중심거리 D = S ÷ sin θ</string>
+    <string name="off_row_elbow">엘보</string>
+    <string name="off_row_elbow_val">%1$s° %2$s · H(중심~끝) %3$s</string>
+    <string name="off_row_offset">단차 S</string>
+    <string name="off_selected_asme">선택: NPS %1$s\" · 외경 Ø%2$s</string>
+    <string name="off_selected_jis">선택: %1$sA (%2$s) · 외경 Ø%3$s</string>
+    <string name="opt_custom_angle">임의 각도</string>
+    <string name="opt_offset_input_d">중심~중심 D 입력</string>
+    <string name="opt_offset_input_s">단차 S 입력</string>
+    <string name="pipe_title_spp">%1$sA · %2$s 강관</string>
+    <string name="pipe_title_stpg">%1$sA · STPG 강관 (%2$s)</string>
+    <string name="pipe_title_sts">%1$sA · STS(스테인리스) 강관 (%2$s)</string>
+    <string name="prev_size_desc">작은 호칭</string>
+    <string name="pvc_elbow_no">%1$s PVC TS 엘보는 JIS K 6743:2016 표에 없습니다.\n(검증된 규격: 13~150)</string>
+    <string name="pvc_elbow_no45">65A 45° 엘보는 JIS K 6743:2016 표12에 규정이 없습니다.\n다른 호칭을 선택해 주세요.</string>
+    <string name="pvc_elbow_src45">PVC TS 45° 엘보 · JIS K 6743:2016 表12·表6 (A형)</string>
+    <string name="pvc_elbow_src90">PVC TS 90° 엘보 · JIS K 6743:2016 表11·表6 (A형)</string>
+    <string name="pvc_elbow_sub">TS 소켓 접착 · JIS K 6743:2016</string>
+    <string name="pvc_elbow_title">%1$s · PVC TS %2$s° 엘보</string>
+    <string name="pvc_no_grade">%1$s 표에 %2$s 호칭이 없습니다.</string>
+    <string name="pvc_no_vp">KS M 3401:2021 %1$s 표에 %2$s 호칭이 없습니다.\n다른 PN 등급이나 호칭을 선택해 주세요.</string>
+    <string name="pvc_sub_vg1">PVC 일반용(두꺼운 관) · KS M 3404:2009</string>
+    <string name="pvc_sub_vg2">PVC 일반용(얇은 관) · KS M 3404:2009</string>
+    <string name="pvc_sub_vp">PVC 압력용 · KS M 3401:2021 · %1$s</string>
+    <string name="pvc_sub_vu">PVC 배수용 · JIS K 6741:2016 (KS에 VU 등급 없음)</string>
+    <string name="pvcf_no">%1$s PVC TS %2$s는 JIS K 6743:2016 표에 없습니다.\n(검증된 규격: 13~150)</string>
+    <string name="pvcf_src_sock">PVC TS 소켓(Socket) · JIS K 6743:2016 表8·表6 (A형)\nZ = L − 2l 계산값</string>
+    <string name="pvcf_src_tee">PVC TS 티(Tee) · JIS K 6743:2016 表13·表6 (A형)</string>
+    <string name="pvcf_sub_sock">TS 소켓 · JIS K 6743:2016 表8</string>
+    <string name="pvcf_sub_tee">TS 소켓 · JIS K 6743:2016 表13</string>
+    <string name="pvcf_title">%1$s · PVC TS %2$s</string>
+    <string name="red_no">%1$sA 레듀샤는 검증된 JIS B 2312 표12 범위에 없습니다.\n(검증된 규격: 20A~500A)</string>
+    <string name="red_src">%1$s 레듀샤(%2$s Reducer) · JIS B 2312:2015 表12\n편심량 E=(D1−D2)/2 계산값</string>
+    <string name="red_sub">맞대기 용접 · JIS B 2312:2015 表12</string>
+    <string name="red_title">%1$s×%2$sA · %3$s 레듀샤</string>
+    <string name="row_applied_od">적용 강관 OD</string>
+    <string name="row_back_end_k">뒤~끝 K</string>
+    <string name="row_big_od_d1">큰쪽 외경 ØD1</string>
+    <string name="row_bolt_count">볼트 개수</string>
+    <string name="row_bolt_dia">볼트 직경</string>
+    <string name="row_bolt_holes">볼트 구멍</string>
+    <string name="row_bolt_size">볼트 호칭</string>
+    <string name="row_branch_od">가지관 외경 ØD2</string>
+    <string name="row_c_plus_c">C + C</string>
+    <string name="row_center_center_p">중심~중심 P</string>
+    <string name="row_center_end_c_main">중심~끝 C (주관)</string>
+    <string name="row_center_end_cm">중심~끝 C = M</string>
+    <string name="row_center_end_f">중심~끝 F</string>
+    <string name="row_center_end_h">중심~끝 H</string>
+    <string name="row_center_end_l_ref">중심~끝 L (참고)</string>
+    <string name="row_center_end_m_branch">중심~끝 M (가지)</string>
+    <string name="row_center_socket_g">중심~소켓바닥 G</string>
+    <string name="row_center_socket_h">중심~소켓바닥 H</string>
+    <string name="row_coupling_e">소켓 바닥간 거리 E</string>
+    <string name="row_ecc_e">편심량 E = (D1−D2)/2</string>
+    <string name="row_flange">플랜지</string>
+    <string name="row_flange_thick">플랜지 두께 tf</string>
+    <string name="row_gap_z">파이프 끝 간격 Z</string>
+    <string name="row_guide">안내</string>
+    <string name="row_id">내경 ID</string>
+    <string name="row_length_e">길이 E (t ≤ 한계)</string>
+    <string name="row_length_e1">길이 E1 (t &gt; 한계)</string>
+    <string name="row_length_h">길이 H</string>
+    <string name="row_length_l">전장 L</string>
+    <string name="row_limit_t">한계 두께</string>
+    <string name="row_main_od">주관 외경 ØD1</string>
+    <string name="row_nominal">호칭경</string>
+    <string name="row_nut_af">중육각너트 맞변 AF (ASME B18.2.2)</string>
+    <string name="row_od">외경 OD</string>
+    <string name="row_od_d">외경 ØD</string>
+    <string name="row_od_d2">외경 D</string>
+    <string name="row_od_o">외경 O</string>
+    <string name="row_pcd_c">볼트 원 PCD C</string>
+    <string name="row_pipe_od">적용 관 외경</string>
+    <string name="row_pressure">압력 등급</string>
+    <string name="row_radius">곡률반경 R</string>
+    <string name="row_radius_f">곡률반경 R (=F)</string>
+    <string name="row_radius_p2">곡률반경 R (=P/2)</string>
+    <string name="row_size">구경</string>
+    <string name="row_small_od_d2">작은쪽 외경 ØD2</string>
+    <string name="row_socket_bore">소켓 입구내경 d1</string>
+    <string name="row_socket_depth">소켓 깊이 l</string>
+    <string name="row_socket_depth_c">소켓 깊이(최소) C</string>
+    <string name="row_socket_id_s">소켓 내경 S</string>
+    <string name="row_socket_od_o">소켓 외경 O</string>
+    <string name="row_standard">기준 규격</string>
+    <string name="row_status">상태</string>
+    <string name="row_t">두께 t</string>
+    <string name="row_thickness_t">두께 t</string>
+    <string name="row_unit_weight">단위중량</string>
+    <string name="row_wt">두께 WT</string>
+    <string name="same_value">%1$s (동일)</string>
+    <string name="search_hint">검색</string>
+    <string name="sec_elbow_angle">엘보 각도</string>
+    <string name="sec_elbow_type">엘보 타입 (반드시 선택)</string>
+    <string name="sec_input_mode">입력 방식</string>
+    <string name="sec_size">구경 (A / NPS)</string>
+    <string name="size_label_a">%1$sA · %2$s</string>
+    <string name="size_label_asme">NPS %1$s\" · OD %2$s</string>
+    <string name="size_label_mm">%1$s mm</string>
+    <string name="spp_no_sgp600">JIS G 3452 SGP 규격은 500A까지입니다.\nKS D 3507 SPP를 선택하면 600A 치수를 볼 수 있습니다.</string>
+    <string name="spp_no_size">%1$sA는 %2$s 표에 없습니다.</string>
+    <string name="src_ref">기준: %1$s</string>
+    <string name="std_asme">ASME/ANSI</string>
+    <string name="std_jis">JIS/KS</string>
+    <string name="stpg_no_size">%1$sA %2$s는 JIS G 3454 / KS D 3562 표에 없습니다.\n다른 스케줄을 선택해 주세요.</string>
+    <string name="sts_no_size">%1$sA %2$s는 JIS G 3459 표에 없습니다.</string>
+    <string name="sts_no_small">JIS G 3459 %1$s는 300A까지 규정되어 있습니다.\n350A 이상은 Sch 40 또는 Sch 80을 선택해 주세요.</string>
+    <string name="sw_elbow_no">%1$sA 소켓용접 엘보는 JIS B 2316:2017 표5에 없습니다.\n(검증된 규격: 15~80A)</string>
+    <string name="sw_elbow_sub">소켓용접(SW) · JIS B 2316:2017 Sch80</string>
+    <string name="sw_elbow_title">%1$sA · STS 소켓 %2$s° 엘보</string>
+    <string name="sw_src45">45° 소켓용접 엘보(SW 45E) · JIS B 2316:2017 表5 (Sch80)\n소켓 깊이 C는 JIS 최소값, 중심~끝 L은 JIS B 2316 Sch80 제조사 카탈로그 값입니다.</string>
+    <string name="sw_src90">90° 소켓용접 엘보(SW 90E) · JIS B 2316:2017 表5 (Sch80)\n소켓 깊이 C는 JIS 최소값, 중심~끝 L은 JIS B 2316 Sch80 제조사 카탈로그 값입니다.</string>
+    <string name="swf_no">%1$sA 소켓용접 %2$s은 JIS B 2316:2017 표에 없습니다.\n(검증된 규격: 15~80A)</string>
+    <string name="swf_src_sock">소켓용접 카플링(Full Coupling) · JIS B 2316:2017 表6 (Sch80)</string>
+    <string name="swf_sub_sock">소켓용접(SW) · JIS B 2316:2017 表6 Sch80</string>
+    <string name="swf_sub_tee">소켓용접(SW) · JIS B 2316:2017 表5 Sch80</string>
+    <string name="swf_title">%1$sA · STS 소켓 %2$s</string>
     <string name="tab_elbow">엘보</string>
     <string name="tab_fitting">이음쇠</string>
     <string name="tab_flange">플랜지</string>
-
-    <!-- 1.0.3: 모드 전환 (규격 조회 ↔ 현장 계산기) -->
-    <string name="mode_lookup">📘 규격 조회</string>
-    <string name="mode_calc">🧮 현장 계산기</string>
-
-    <string name="search_hint">검색</string>
-    <string name="prev_size_desc">작은 호칭</string>
-    <string name="next_size_desc">큰 호칭</string>
-    <string name="fav_add">☆</string>
-    <string name="fav_added">★</string>
-    <string name="fav_add_desc">즐겨찾기 추가</string>
-    <string name="fav_remove_desc">즐겨찾기 해제</string>
-    <string name="fav_title">즐겨찾기</string>
-    <string name="info_title">치수 정보</string>
-    <string name="ubolt_show">U볼트 호환 정보 보기</string>
+    <string name="tab_pipe">강관</string>
+    <string name="tee_eq_src">동경 티(Equal Tee) · JIS B 2312:2015 表13 / JIS B 2311:2015 表10</string>
+    <string name="tee_eq_sub">맞대기 용접 · JIS B 2312:2015 表13</string>
+    <string name="tee_eq_title">%1$sA · 동경 티</string>
+    <string name="tee_no_eq">%1$sA 동경 티 규격이 없습니다.</string>
+    <string name="tee_no_red">%1$sA 이경 티는 JIS B 2312:2015 검증표에 없습니다.\n(검증된 규격: 20A~350A)</string>
+    <string name="tee_red_src">이경 티(Reducing Tee) · JIS B 2312:2015 表14</string>
+    <string name="tee_red_sub">맞대기 용접 · JIS B 2312:2015 表14</string>
+    <string name="tee_red_title">%1$s×%2$sA · 이경 티</string>
+    <string name="type_long">롱(Long)</string>
+    <string name="type_short">숏(Short)</string>
+    <string name="ubolt_e">다리 길이 E %1$s</string>
+    <string name="ubolt_h">높이 H %1$s</string>
+    <string name="ubolt_header">SPS U볼트 규격(참고) · %1$sA (관 외경 Ø%2$s)</string>
     <string name="ubolt_hide">U볼트 호환 정보 닫기</string>
-    <string name="ad_loading">광고</string>
-    <string name="ad_failed">광고를 불러오지 못했어요 (오프라인에서도 규격 조회는 정상 동작)</string>
-    <string name="no_spec_title">규격 없음</string>
-    <string name="no_spec_body">이 조합은 공식 KS/JIS 규격표에 규정이 없습니다.\n다른 호칭경이나 타입을 선택해 주세요.</string>
-    <string name="info_source_steel">단위중량은 W = 0.02466 × t × (OD − t) 계산값 (탄소강, KS D 3507·JIS G 3452·JIS G 3454)</string>
-    <string name="info_source_sts">단위중량은 W = 0.02491 × t × (OD − t) 계산값 (스테인리스, JIS G 3459)</string>
-    <string name="info_source_pvc">단위중량은 ρ·π/4·(OD² − ID²) 계산값 (경질 PVC ρ = 1.43 g/cm³)</string>
-    <string name="info_source_drawing">도면은 치수 비율을 반영한 정면 개략도(벡터 CAD)입니다. 실제 제작·발주는 규격 원문과 제조사 도면을 확인하세요.</string>
+    <string name="ubolt_note">※ 제조사·현장 여건에 따라 치수가 다를 수 있습니다.</string>
+    <string name="ubolt_r">곡률 R %1$s</string>
+    <string name="ubolt_show">U볼트 호환 정보 보기</string>
+    <string name="ubolt_thread">나사 호칭 %1$s</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_imperial">in·lb</string>
+    <string name="unit_in">in</string>
+    <string name="unit_m">m</string>
+    <string name="unit_metric">mm·kg</string>
+    <string name="unit_mm">mm</string>
+    <string name="weld_add_btn">➕ 목록에 추가</string>
+    <string name="weld_del">✕ 삭제</string>
+    <string name="weld_empty">아직 추가한 항목이 없습니다. 관경과 개소 수를 입력하고 [목록에 추가]를 누르세요.</string>
+    <string name="weld_entry_asme">NPS %1$s\" × %2$s = %3$s ID</string>
+    <string name="weld_entry_jis">%1$s × %2$s개소 = %3$s ID</string>
+    <string name="weld_qty_label">용접 개소 수</string>
+    <string name="weld_reset">목록 초기화</string>
+    <string name="weld_rules">계산 규칙: Inch-Dia = 관경(B 인치) × 개소 수 · 15A=0.5B(1/2B), 20A=0.75B(3/4B), 25A=1B, 32A=1.25B(1 1/4B), 40A=1.5B(1 1/2B), 50A=2B, 65A=2.5B, 80A=3B, 90A=3.5B, 100A=4B, 125A=5B, 150A=6B … · 표시: 소수 둘째 자리까지(끝자리 0 생략).</string>
+    <string name="weld_sec_entries">추가된 항목</string>
+    <string name="weld_sec_size">관경 (B / A)</string>
+    <string name="weld_selected_asme">선택: NPS %1$s\" (%2$s 인치)</string>
+    <string name="weld_selected_jis">선택: %1$sA = %2$sB (%3$s 인치)</string>
+    <string name="weld_toast_qty">개소 수를 1 이상 입력하세요</string>
+    <string name="weld_total">총 Inch-Dia: %1$s ID</string>
 </resources>

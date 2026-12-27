@@ -1,0 +1,1857 @@
+{
+ "meta": {
+  "standard": "ASME/ANSI",
+  "version": "1.0.4",
+  "verified": "2026-12-28",
+  "scope": "B36.10M (CS) NPS 1/2-24 Sch40/80/STD/XS; B36.19M (SS) NPS 1/2-24 Sch10S/40S/80S; B16.9 90LR/45LR/90SR; B16.5 Class 150/300; B18.2.2 heavy hex nut AF",
+  "formula": "CS W=0.02466*t*(OD-t); SS W=0.02491*t*(OD-t); lb/ft = kg/m * 0.671968975",
+  "sources": [
+   "ASME B36.10M-2018 Table 2.1 / B36.19M-2018 Table 2.1 (flangeboltchart.com, breakingchips.com, manissteel.com, decktwin.com, mesteel.com)",
+   "ASME B16.9-2018 Table 6.1-1 / Table 6.1-4 (PDF excerpt; reynoldsbauhm.co.uk; pipingtechs.com; decktwin.com)",
+   "ASME B16.5 Class 150/300 (shopchartbook.com; rajendradatacenter.us; engineeringtoolbox.com d_464)",
+   "ASME B18.2.2 heavy hex nut (engineersedge.com; globalsupplyinc.com; hbsfasteners.nl)"
+  ]
+ },
+ "nps": [
+  "1/2",
+  "3/4",
+  "1",
+  "1-1/4",
+  "1-1/2",
+  "2",
+  "2-1/2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "8",
+  "10",
+  "12",
+  "14",
+  "16",
+  "18",
+  "20",
+  "24"
+ ],
+ "csSchedules": [
+  "Sch 40",
+  "Sch 80",
+  "STD",
+  "XS"
+ ],
+ "ssSchedules": [
+  "Sch 10S",
+  "Sch 40S",
+  "Sch 80S"
+ ],
+ "pipes": [
+  {
+   "nps": "1/2",
+   "odIn": 0.84,
+   "odMm": 21.3,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 1.27,
+     "wLbFt": 0.85
+    },
+    "Sch 80": {
+     "tIn": 0.147,
+     "tMm": 3.73,
+     "wKgM": 1.62,
+     "wLbFt": 1.09
+    },
+    "STD": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 1.27,
+     "wLbFt": 0.85
+    },
+    "XS": {
+     "tIn": 0.147,
+     "tMm": 3.73,
+     "wKgM": 1.62,
+     "wLbFt": 1.09
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.083,
+     "tMm": 2.11,
+     "wKgM": 1.01,
+     "wLbFt": 0.68
+    },
+    "Sch 40S": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 1.28,
+     "wLbFt": 0.86
+    },
+    "Sch 80S": {
+     "tIn": 0.147,
+     "tMm": 3.73,
+     "wKgM": 1.63,
+     "wLbFt": 1.1
+    }
+   }
+  },
+  {
+   "nps": "3/4",
+   "odIn": 1.05,
+   "odMm": 26.7,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.113,
+     "tMm": 2.87,
+     "wKgM": 1.69,
+     "wLbFt": 1.13
+    },
+    "Sch 80": {
+     "tIn": 0.154,
+     "tMm": 3.91,
+     "wKgM": 2.2,
+     "wLbFt": 1.48
+    },
+    "STD": {
+     "tIn": 0.113,
+     "tMm": 2.87,
+     "wKgM": 1.69,
+     "wLbFt": 1.13
+    },
+    "XS": {
+     "tIn": 0.154,
+     "tMm": 3.91,
+     "wKgM": 2.2,
+     "wLbFt": 1.48
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.083,
+     "tMm": 2.11,
+     "wKgM": 1.29,
+     "wLbFt": 0.87
+    },
+    "Sch 40S": {
+     "tIn": 0.113,
+     "tMm": 2.87,
+     "wKgM": 1.7,
+     "wLbFt": 1.14
+    },
+    "Sch 80S": {
+     "tIn": 0.154,
+     "tMm": 3.91,
+     "wKgM": 2.22,
+     "wLbFt": 1.49
+    }
+   }
+  },
+  {
+   "nps": "1",
+   "odIn": 1.315,
+   "odMm": 33.4,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.133,
+     "tMm": 3.38,
+     "wKgM": 2.5,
+     "wLbFt": 1.68
+    },
+    "Sch 80": {
+     "tIn": 0.179,
+     "tMm": 4.55,
+     "wKgM": 3.24,
+     "wLbFt": 2.18
+    },
+    "STD": {
+     "tIn": 0.133,
+     "tMm": 3.38,
+     "wKgM": 2.5,
+     "wLbFt": 1.68
+    },
+    "XS": {
+     "tIn": 0.179,
+     "tMm": 4.55,
+     "wKgM": 3.24,
+     "wLbFt": 2.18
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 2.11,
+     "wLbFt": 1.42
+    },
+    "Sch 40S": {
+     "tIn": 0.133,
+     "tMm": 3.38,
+     "wKgM": 2.53,
+     "wLbFt": 1.7
+    },
+    "Sch 80S": {
+     "tIn": 0.179,
+     "tMm": 4.55,
+     "wKgM": 3.27,
+     "wLbFt": 2.2
+    }
+   }
+  },
+  {
+   "nps": "1-1/4",
+   "odIn": 1.66,
+   "odMm": 42.2,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.14,
+     "tMm": 3.56,
+     "wKgM": 3.39,
+     "wLbFt": 2.28
+    },
+    "Sch 80": {
+     "tIn": 0.191,
+     "tMm": 4.85,
+     "wKgM": 4.47,
+     "wLbFt": 3.0
+    },
+    "STD": {
+     "tIn": 0.14,
+     "tMm": 3.56,
+     "wKgM": 3.39,
+     "wLbFt": 2.28
+    },
+    "XS": {
+     "tIn": 0.191,
+     "tMm": 4.85,
+     "wKgM": 4.47,
+     "wLbFt": 3.0
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 2.72,
+     "wLbFt": 1.83
+    },
+    "Sch 40S": {
+     "tIn": 0.14,
+     "tMm": 3.56,
+     "wKgM": 3.43,
+     "wLbFt": 2.3
+    },
+    "Sch 80S": {
+     "tIn": 0.191,
+     "tMm": 4.85,
+     "wKgM": 4.51,
+     "wLbFt": 3.03
+    }
+   }
+  },
+  {
+   "nps": "1-1/2",
+   "odIn": 1.9,
+   "odMm": 48.3,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.145,
+     "tMm": 3.68,
+     "wKgM": 4.05,
+     "wLbFt": 2.72
+    },
+    "Sch 80": {
+     "tIn": 0.2,
+     "tMm": 5.08,
+     "wKgM": 5.41,
+     "wLbFt": 3.64
+    },
+    "STD": {
+     "tIn": 0.145,
+     "tMm": 3.68,
+     "wKgM": 4.05,
+     "wLbFt": 2.72
+    },
+    "XS": {
+     "tIn": 0.2,
+     "tMm": 5.08,
+     "wKgM": 5.41,
+     "wLbFt": 3.64
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 3.14,
+     "wLbFt": 2.11
+    },
+    "Sch 40S": {
+     "tIn": 0.145,
+     "tMm": 3.68,
+     "wKgM": 4.09,
+     "wLbFt": 2.75
+    },
+    "Sch 80S": {
+     "tIn": 0.2,
+     "tMm": 5.08,
+     "wKgM": 5.47,
+     "wLbFt": 3.68
+    }
+   }
+  },
+  {
+   "nps": "2",
+   "odIn": 2.375,
+   "odMm": 60.3,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.154,
+     "tMm": 3.91,
+     "wKgM": 5.44,
+     "wLbFt": 3.65
+    },
+    "Sch 80": {
+     "tIn": 0.218,
+     "tMm": 5.54,
+     "wKgM": 7.48,
+     "wLbFt": 5.03
+    },
+    "STD": {
+     "tIn": 0.154,
+     "tMm": 3.91,
+     "wKgM": 5.44,
+     "wLbFt": 3.65
+    },
+    "XS": {
+     "tIn": 0.218,
+     "tMm": 5.54,
+     "wKgM": 7.48,
+     "wLbFt": 5.03
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.109,
+     "tMm": 2.77,
+     "wKgM": 3.97,
+     "wLbFt": 2.67
+    },
+    "Sch 40S": {
+     "tIn": 0.154,
+     "tMm": 3.91,
+     "wKgM": 5.49,
+     "wLbFt": 3.69
+    },
+    "Sch 80S": {
+     "tIn": 0.218,
+     "tMm": 5.54,
+     "wKgM": 7.56,
+     "wLbFt": 5.08
+    }
+   }
+  },
+  {
+   "nps": "2-1/2",
+   "odIn": 2.875,
+   "odMm": 73.0,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.203,
+     "tMm": 5.16,
+     "wKgM": 8.63,
+     "wLbFt": 5.8
+    },
+    "Sch 80": {
+     "tIn": 0.276,
+     "tMm": 7.01,
+     "wKgM": 11.41,
+     "wLbFt": 7.67
+    },
+    "STD": {
+     "tIn": 0.203,
+     "tMm": 5.16,
+     "wKgM": 8.63,
+     "wLbFt": 5.8
+    },
+    "XS": {
+     "tIn": 0.276,
+     "tMm": 7.01,
+     "wKgM": 11.41,
+     "wLbFt": 7.67
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.12,
+     "tMm": 3.05,
+     "wKgM": 5.31,
+     "wLbFt": 3.57
+    },
+    "Sch 40S": {
+     "tIn": 0.203,
+     "tMm": 5.16,
+     "wKgM": 8.72,
+     "wLbFt": 5.86
+    },
+    "Sch 80S": {
+     "tIn": 0.276,
+     "tMm": 7.01,
+     "wKgM": 11.52,
+     "wLbFt": 7.74
+    }
+   }
+  },
+  {
+   "nps": "3",
+   "odIn": 3.5,
+   "odMm": 88.9,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.216,
+     "tMm": 5.49,
+     "wKgM": 11.29,
+     "wLbFt": 7.59
+    },
+    "Sch 80": {
+     "tIn": 0.3,
+     "tMm": 7.62,
+     "wKgM": 15.27,
+     "wLbFt": 10.26
+    },
+    "STD": {
+     "tIn": 0.216,
+     "tMm": 5.49,
+     "wKgM": 11.29,
+     "wLbFt": 7.59
+    },
+    "XS": {
+     "tIn": 0.3,
+     "tMm": 7.62,
+     "wKgM": 15.27,
+     "wLbFt": 10.26
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.12,
+     "tMm": 3.05,
+     "wKgM": 6.52,
+     "wLbFt": 4.38
+    },
+    "Sch 40S": {
+     "tIn": 0.216,
+     "tMm": 5.49,
+     "wKgM": 11.41,
+     "wLbFt": 7.67
+    },
+    "Sch 80S": {
+     "tIn": 0.3,
+     "tMm": 7.62,
+     "wKgM": 15.43,
+     "wLbFt": 10.37
+    }
+   }
+  },
+  {
+   "nps": "4",
+   "odIn": 4.5,
+   "odMm": 114.3,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.237,
+     "tMm": 6.02,
+     "wKgM": 16.07,
+     "wLbFt": 10.8
+    },
+    "Sch 80": {
+     "tIn": 0.337,
+     "tMm": 8.56,
+     "wKgM": 22.32,
+     "wLbFt": 15.0
+    },
+    "STD": {
+     "tIn": 0.237,
+     "tMm": 6.02,
+     "wKgM": 16.07,
+     "wLbFt": 10.8
+    },
+    "XS": {
+     "tIn": 0.337,
+     "tMm": 8.56,
+     "wKgM": 22.32,
+     "wLbFt": 15.0
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.12,
+     "tMm": 3.05,
+     "wKgM": 8.45,
+     "wLbFt": 5.68
+    },
+    "Sch 40S": {
+     "tIn": 0.237,
+     "tMm": 6.02,
+     "wKgM": 16.24,
+     "wLbFt": 10.91
+    },
+    "Sch 80S": {
+     "tIn": 0.337,
+     "tMm": 8.56,
+     "wKgM": 22.55,
+     "wLbFt": 15.15
+    }
+   }
+  },
+  {
+   "nps": "5",
+   "odIn": 5.563,
+   "odMm": 141.3,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.258,
+     "tMm": 6.55,
+     "wKgM": 21.77,
+     "wLbFt": 14.63
+    },
+    "Sch 80": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 30.97,
+     "wLbFt": 20.81
+    },
+    "STD": {
+     "tIn": 0.258,
+     "tMm": 6.55,
+     "wKgM": 21.77,
+     "wLbFt": 14.63
+    },
+    "XS": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 30.97,
+     "wLbFt": 20.81
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.134,
+     "tMm": 3.4,
+     "wKgM": 11.68,
+     "wLbFt": 7.85
+    },
+    "Sch 40S": {
+     "tIn": 0.258,
+     "tMm": 6.55,
+     "wKgM": 21.99,
+     "wLbFt": 14.77
+    },
+    "Sch 80S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 31.28,
+     "wLbFt": 21.02
+    }
+   }
+  },
+  {
+   "nps": "6",
+   "odIn": 6.625,
+   "odMm": 168.3,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.28,
+     "tMm": 7.11,
+     "wKgM": 28.26,
+     "wLbFt": 18.99
+    },
+    "Sch 80": {
+     "tIn": 0.432,
+     "tMm": 10.97,
+     "wKgM": 42.56,
+     "wLbFt": 28.6
+    },
+    "STD": {
+     "tIn": 0.28,
+     "tMm": 7.11,
+     "wKgM": 28.26,
+     "wLbFt": 18.99
+    },
+    "XS": {
+     "tIn": 0.432,
+     "tMm": 10.97,
+     "wKgM": 42.56,
+     "wLbFt": 28.6
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.134,
+     "tMm": 3.4,
+     "wKgM": 13.97,
+     "wLbFt": 9.38
+    },
+    "Sch 40S": {
+     "tIn": 0.28,
+     "tMm": 7.11,
+     "wKgM": 28.55,
+     "wLbFt": 19.18
+    },
+    "Sch 80S": {
+     "tIn": 0.432,
+     "tMm": 10.97,
+     "wKgM": 42.99,
+     "wLbFt": 28.89
+    }
+   }
+  },
+  {
+   "nps": "8",
+   "odIn": 8.625,
+   "odMm": 219.1,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.322,
+     "tMm": 8.18,
+     "wKgM": 42.55,
+     "wLbFt": 28.59
+    },
+    "Sch 80": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 64.64,
+     "wLbFt": 43.44
+    },
+    "STD": {
+     "tIn": 0.322,
+     "tMm": 8.18,
+     "wKgM": 42.55,
+     "wLbFt": 28.59
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 64.64,
+     "wLbFt": 43.44
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.148,
+     "tMm": 3.76,
+     "wKgM": 20.17,
+     "wLbFt": 13.55
+    },
+    "Sch 40S": {
+     "tIn": 0.322,
+     "tMm": 8.18,
+     "wKgM": 42.98,
+     "wLbFt": 28.88
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 65.3,
+     "wLbFt": 43.88
+    }
+   }
+  },
+  {
+   "nps": "10",
+   "odIn": 10.75,
+   "odMm": 273.0,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.365,
+     "tMm": 9.27,
+     "wKgM": 60.29,
+     "wLbFt": 40.51
+    },
+    "Sch 80": {
+     "tIn": 0.594,
+     "tMm": 15.09,
+     "wKgM": 95.97,
+     "wLbFt": 64.49
+    },
+    "STD": {
+     "tIn": 0.365,
+     "tMm": 9.27,
+     "wKgM": 60.29,
+     "wLbFt": 40.51
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 81.52,
+     "wLbFt": 54.78
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.165,
+     "tMm": 4.19,
+     "wKgM": 28.06,
+     "wLbFt": 18.85
+    },
+    "Sch 40S": {
+     "tIn": 0.365,
+     "tMm": 9.27,
+     "wKgM": 60.9,
+     "wLbFt": 40.92
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 82.35,
+     "wLbFt": 55.34
+    }
+   }
+  },
+  {
+   "nps": "12",
+   "odIn": 12.75,
+   "odMm": 323.8,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.406,
+     "tMm": 10.31,
+     "wKgM": 79.7,
+     "wLbFt": 53.56
+    },
+    "Sch 80": {
+     "tIn": 0.688,
+     "tMm": 17.48,
+     "wKgM": 132.04,
+     "wLbFt": 88.73
+    },
+    "STD": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 73.86,
+     "wLbFt": 49.63
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 97.43,
+     "wLbFt": 65.47
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.18,
+     "tMm": 4.57,
+     "wKgM": 36.34,
+     "wLbFt": 24.42
+    },
+    "Sch 40S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 74.61,
+     "wLbFt": 50.13
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 98.42,
+     "wLbFt": 66.13
+    }
+   }
+  },
+  {
+   "nps": "14",
+   "odIn": 14.0,
+   "odMm": 355.6,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.438,
+     "tMm": 11.13,
+     "wKgM": 94.55,
+     "wLbFt": 63.53
+    },
+    "Sch 80": {
+     "tIn": 0.75,
+     "tMm": 19.05,
+     "wKgM": 158.1,
+     "wLbFt": 106.24
+    },
+    "STD": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 81.33,
+     "wLbFt": 54.65
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 107.39,
+     "wLbFt": 72.16
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.188,
+     "tMm": 4.78,
+     "wKgM": 41.77,
+     "wLbFt": 28.07
+    },
+    "Sch 40S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 82.15,
+     "wLbFt": 55.21
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 108.48,
+     "wLbFt": 72.89
+    }
+   }
+  },
+  {
+   "nps": "16",
+   "odIn": 16.0,
+   "odMm": 406.4,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 123.3,
+     "wLbFt": 82.85
+    },
+    "Sch 80": {
+     "tIn": 0.844,
+     "tMm": 21.44,
+     "wKgM": 203.53,
+     "wLbFt": 136.77
+    },
+    "STD": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 93.27,
+     "wLbFt": 62.67
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 123.3,
+     "wLbFt": 82.85
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.188,
+     "tMm": 4.78,
+     "wKgM": 47.82,
+     "wLbFt": 32.13
+    },
+    "Sch 40S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 94.21,
+     "wLbFt": 63.31
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 124.55,
+     "wLbFt": 83.69
+    }
+   }
+  },
+  {
+   "nps": "18",
+   "odIn": 18.0,
+   "odMm": 457.0,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.562,
+     "tMm": 14.27,
+     "wKgM": 155.8,
+     "wLbFt": 104.69
+    },
+    "Sch 80": {
+     "tIn": 0.938,
+     "tMm": 23.83,
+     "wKgM": 254.55,
+     "wLbFt": 171.05
+    },
+    "STD": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 105.16,
+     "wLbFt": 70.66
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 139.15,
+     "wLbFt": 93.5
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.188,
+     "tMm": 4.78,
+     "wKgM": 53.85,
+     "wLbFt": 36.18
+    },
+    "Sch 40S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 106.23,
+     "wLbFt": 71.38
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 140.56,
+     "wLbFt": 94.45
+    }
+   }
+  },
+  {
+   "nps": "20",
+   "odIn": 20.0,
+   "odMm": 508.0,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.594,
+     "tMm": 15.09,
+     "wKgM": 183.42,
+     "wLbFt": 123.25
+    },
+    "Sch 80": {
+     "tIn": 1.031,
+     "tMm": 26.19,
+     "wKgM": 311.17,
+     "wLbFt": 209.1
+    },
+    "STD": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 117.15,
+     "wLbFt": 78.72
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 155.12,
+     "wLbFt": 104.24
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.218,
+     "tMm": 5.54,
+     "wKgM": 69.34,
+     "wLbFt": 46.59
+    },
+    "Sch 40S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 118.33,
+     "wLbFt": 79.52
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 156.69,
+     "wLbFt": 105.29
+    }
+   }
+  },
+  {
+   "nps": "24",
+   "odIn": 24.0,
+   "odMm": 609.6,
+   "cs": {
+    "Sch 40": {
+     "tIn": 0.688,
+     "tMm": 17.48,
+     "wKgM": 255.24,
+     "wLbFt": 171.51
+    },
+    "Sch 80": {
+     "tIn": 1.219,
+     "tMm": 30.96,
+     "wKgM": 441.78,
+     "wLbFt": 296.86
+    },
+    "STD": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 141.02,
+     "wLbFt": 94.76
+    },
+    "XS": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 186.94,
+     "wLbFt": 125.62
+    }
+   },
+   "ss": {
+    "Sch 10S": {
+     "tIn": 0.25,
+     "tMm": 6.35,
+     "wKgM": 95.42,
+     "wLbFt": 64.12
+    },
+    "Sch 40S": {
+     "tIn": 0.375,
+     "tMm": 9.53,
+     "wKgM": 142.45,
+     "wLbFt": 95.72
+    },
+    "Sch 80S": {
+     "tIn": 0.5,
+     "tMm": 12.7,
+     "wKgM": 188.83,
+     "wLbFt": 126.89
+    }
+   }
+  }
+ ],
+ "elbows": [
+  {
+   "nps": "1/2",
+   "odIn": 0.84,
+   "odMm": 21.3,
+   "lr90In": 1.5,
+   "lr90Mm": 38,
+   "lr45In": 0.62,
+   "lr45Mm": 16,
+   "sr90In": null,
+   "sr90Mm": null
+  },
+  {
+   "nps": "3/4",
+   "odIn": 1.05,
+   "odMm": 26.7,
+   "lr90In": 1.5,
+   "lr90Mm": 38,
+   "lr45In": 0.75,
+   "lr45Mm": 19,
+   "sr90In": null,
+   "sr90Mm": null
+  },
+  {
+   "nps": "1",
+   "odIn": 1.315,
+   "odMm": 33.4,
+   "lr90In": 1.5,
+   "lr90Mm": 38,
+   "lr45In": 0.88,
+   "lr45Mm": 22,
+   "sr90In": 1.0,
+   "sr90Mm": 25
+  },
+  {
+   "nps": "1-1/4",
+   "odIn": 1.66,
+   "odMm": 42.2,
+   "lr90In": 1.88,
+   "lr90Mm": 48,
+   "lr45In": 1.0,
+   "lr45Mm": 25,
+   "sr90In": 1.25,
+   "sr90Mm": 32
+  },
+  {
+   "nps": "1-1/2",
+   "odIn": 1.9,
+   "odMm": 48.3,
+   "lr90In": 2.25,
+   "lr90Mm": 57,
+   "lr45In": 1.12,
+   "lr45Mm": 29,
+   "sr90In": 1.5,
+   "sr90Mm": 38
+  },
+  {
+   "nps": "2",
+   "odIn": 2.375,
+   "odMm": 60.3,
+   "lr90In": 3.0,
+   "lr90Mm": 76,
+   "lr45In": 1.38,
+   "lr45Mm": 35,
+   "sr90In": 2.0,
+   "sr90Mm": 51
+  },
+  {
+   "nps": "2-1/2",
+   "odIn": 2.875,
+   "odMm": 73.0,
+   "lr90In": 3.75,
+   "lr90Mm": 95,
+   "lr45In": 1.75,
+   "lr45Mm": 44,
+   "sr90In": 2.5,
+   "sr90Mm": 64
+  },
+  {
+   "nps": "3",
+   "odIn": 3.5,
+   "odMm": 88.9,
+   "lr90In": 4.5,
+   "lr90Mm": 114,
+   "lr45In": 2.0,
+   "lr45Mm": 51,
+   "sr90In": 3.0,
+   "sr90Mm": 76
+  },
+  {
+   "nps": "4",
+   "odIn": 4.5,
+   "odMm": 114.3,
+   "lr90In": 6.0,
+   "lr90Mm": 152,
+   "lr45In": 2.5,
+   "lr45Mm": 64,
+   "sr90In": 4.0,
+   "sr90Mm": 102
+  },
+  {
+   "nps": "5",
+   "odIn": 5.563,
+   "odMm": 141.3,
+   "lr90In": 7.5,
+   "lr90Mm": 190,
+   "lr45In": 3.12,
+   "lr45Mm": 79,
+   "sr90In": 5.0,
+   "sr90Mm": 127
+  },
+  {
+   "nps": "6",
+   "odIn": 6.625,
+   "odMm": 168.3,
+   "lr90In": 9.0,
+   "lr90Mm": 229,
+   "lr45In": 3.75,
+   "lr45Mm": 95,
+   "sr90In": 6.0,
+   "sr90Mm": 152
+  },
+  {
+   "nps": "8",
+   "odIn": 8.625,
+   "odMm": 219.1,
+   "lr90In": 12.0,
+   "lr90Mm": 305,
+   "lr45In": 5.0,
+   "lr45Mm": 127,
+   "sr90In": 8.0,
+   "sr90Mm": 203
+  },
+  {
+   "nps": "10",
+   "odIn": 10.75,
+   "odMm": 273.0,
+   "lr90In": 15.0,
+   "lr90Mm": 381,
+   "lr45In": 6.25,
+   "lr45Mm": 159,
+   "sr90In": 10.0,
+   "sr90Mm": 254
+  },
+  {
+   "nps": "12",
+   "odIn": 12.75,
+   "odMm": 323.8,
+   "lr90In": 18.0,
+   "lr90Mm": 457,
+   "lr45In": 7.5,
+   "lr45Mm": 190,
+   "sr90In": 12.0,
+   "sr90Mm": 305
+  },
+  {
+   "nps": "14",
+   "odIn": 14.0,
+   "odMm": 355.6,
+   "lr90In": 21.0,
+   "lr90Mm": 533,
+   "lr45In": 8.75,
+   "lr45Mm": 222,
+   "sr90In": 14.0,
+   "sr90Mm": 356
+  },
+  {
+   "nps": "16",
+   "odIn": 16.0,
+   "odMm": 406.4,
+   "lr90In": 24.0,
+   "lr90Mm": 610,
+   "lr45In": 10.0,
+   "lr45Mm": 254,
+   "sr90In": 16.0,
+   "sr90Mm": 406
+  },
+  {
+   "nps": "18",
+   "odIn": 18.0,
+   "odMm": 457.0,
+   "lr90In": 27.0,
+   "lr90Mm": 686,
+   "lr45In": 11.25,
+   "lr45Mm": 286,
+   "sr90In": 18.0,
+   "sr90Mm": 457
+  },
+  {
+   "nps": "20",
+   "odIn": 20.0,
+   "odMm": 508.0,
+   "lr90In": 30.0,
+   "lr90Mm": 762,
+   "lr45In": 12.5,
+   "lr45Mm": 318,
+   "sr90In": 20.0,
+   "sr90Mm": 508
+  },
+  {
+   "nps": "24",
+   "odIn": 24.0,
+   "odMm": 609.6,
+   "lr90In": 36.0,
+   "lr90Mm": 914,
+   "lr45In": 15.0,
+   "lr45Mm": 381,
+   "sr90In": 24.0,
+   "sr90Mm": 610
+  }
+ ],
+ "flanges": {
+  "150": [
+   {
+    "nps": "1/2",
+    "odIn": 3.5,
+    "odMm": 88.9,
+    "pcdIn": 2.38,
+    "pcdMm": 60.5,
+    "n": 4,
+    "bolt": "1/2",
+    "boltIn": 0.5,
+    "boltMm": 12.7,
+    "holeIn": 0.625,
+    "holeMm": 15.9,
+    "tfIn": 0.38,
+    "tfMm": 9.7
+   },
+   {
+    "nps": "3/4",
+    "odIn": 3.88,
+    "odMm": 98.6,
+    "pcdIn": 2.75,
+    "pcdMm": 69.9,
+    "n": 4,
+    "bolt": "1/2",
+    "boltIn": 0.5,
+    "boltMm": 12.7,
+    "holeIn": 0.625,
+    "holeMm": 15.9,
+    "tfIn": 0.44,
+    "tfMm": 11.2
+   },
+   {
+    "nps": "1",
+    "odIn": 4.25,
+    "odMm": 108.0,
+    "pcdIn": 3.12,
+    "pcdMm": 79.2,
+    "n": 4,
+    "bolt": "1/2",
+    "boltIn": 0.5,
+    "boltMm": 12.7,
+    "holeIn": 0.625,
+    "holeMm": 15.9,
+    "tfIn": 0.5,
+    "tfMm": 12.7
+   },
+   {
+    "nps": "1-1/4",
+    "odIn": 4.62,
+    "odMm": 117.3,
+    "pcdIn": 3.5,
+    "pcdMm": 88.9,
+    "n": 4,
+    "bolt": "1/2",
+    "boltIn": 0.5,
+    "boltMm": 12.7,
+    "holeIn": 0.625,
+    "holeMm": 15.9,
+    "tfIn": 0.56,
+    "tfMm": 14.2
+   },
+   {
+    "nps": "1-1/2",
+    "odIn": 5.0,
+    "odMm": 127.0,
+    "pcdIn": 3.88,
+    "pcdMm": 98.6,
+    "n": 4,
+    "bolt": "1/2",
+    "boltIn": 0.5,
+    "boltMm": 12.7,
+    "holeIn": 0.625,
+    "holeMm": 15.9,
+    "tfIn": 0.62,
+    "tfMm": 15.7
+   },
+   {
+    "nps": "2",
+    "odIn": 6.0,
+    "odMm": 152.4,
+    "pcdIn": 4.75,
+    "pcdMm": 120.7,
+    "n": 4,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.69,
+    "tfMm": 17.5
+   },
+   {
+    "nps": "2-1/2",
+    "odIn": 7.0,
+    "odMm": 177.8,
+    "pcdIn": 5.5,
+    "pcdMm": 139.7,
+    "n": 4,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.81,
+    "tfMm": 20.6
+   },
+   {
+    "nps": "3",
+    "odIn": 7.5,
+    "odMm": 190.5,
+    "pcdIn": 6.0,
+    "pcdMm": 152.4,
+    "n": 4,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.88,
+    "tfMm": 22.4
+   },
+   {
+    "nps": "4",
+    "odIn": 9.0,
+    "odMm": 228.6,
+    "pcdIn": 7.5,
+    "pcdMm": 190.5,
+    "n": 8,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.88,
+    "tfMm": 22.4
+   },
+   {
+    "nps": "5",
+    "odIn": 10.0,
+    "odMm": 254.0,
+    "pcdIn": 8.5,
+    "pcdMm": 215.9,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 0.88,
+    "tfMm": 22.4
+   },
+   {
+    "nps": "6",
+    "odIn": 11.0,
+    "odMm": 279.4,
+    "pcdIn": 9.5,
+    "pcdMm": 241.3,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 0.94,
+    "tfMm": 23.9
+   },
+   {
+    "nps": "8",
+    "odIn": 13.5,
+    "odMm": 342.9,
+    "pcdIn": 11.75,
+    "pcdMm": 298.5,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 1.06,
+    "tfMm": 26.9
+   },
+   {
+    "nps": "10",
+    "odIn": 16.0,
+    "odMm": 406.4,
+    "pcdIn": 14.25,
+    "pcdMm": 362.0,
+    "n": 12,
+    "bolt": "7/8",
+    "boltIn": 0.875,
+    "boltMm": 22.2,
+    "holeIn": 1.0,
+    "holeMm": 25.4,
+    "tfIn": 1.12,
+    "tfMm": 28.4
+   },
+   {
+    "nps": "12",
+    "odIn": 19.0,
+    "odMm": 482.6,
+    "pcdIn": 17.0,
+    "pcdMm": 431.8,
+    "n": 12,
+    "bolt": "7/8",
+    "boltIn": 0.875,
+    "boltMm": 22.2,
+    "holeIn": 1.0,
+    "holeMm": 25.4,
+    "tfIn": 1.19,
+    "tfMm": 30.2
+   },
+   {
+    "nps": "14",
+    "odIn": 21.0,
+    "odMm": 533.4,
+    "pcdIn": 18.75,
+    "pcdMm": 476.3,
+    "n": 12,
+    "bolt": "1",
+    "boltIn": 1.0,
+    "boltMm": 25.4,
+    "holeIn": 1.125,
+    "holeMm": 28.6,
+    "tfIn": 1.31,
+    "tfMm": 33.3
+   },
+   {
+    "nps": "16",
+    "odIn": 23.5,
+    "odMm": 596.9,
+    "pcdIn": 21.25,
+    "pcdMm": 539.8,
+    "n": 16,
+    "bolt": "1",
+    "boltIn": 1.0,
+    "boltMm": 25.4,
+    "holeIn": 1.125,
+    "holeMm": 28.6,
+    "tfIn": 1.38,
+    "tfMm": 35.1
+   },
+   {
+    "nps": "18",
+    "odIn": 25.0,
+    "odMm": 635.0,
+    "pcdIn": 22.75,
+    "pcdMm": 577.9,
+    "n": 16,
+    "bolt": "1-1/8",
+    "boltIn": 1.125,
+    "boltMm": 28.6,
+    "holeIn": 1.25,
+    "holeMm": 31.8,
+    "tfIn": 1.5,
+    "tfMm": 38.1
+   },
+   {
+    "nps": "20",
+    "odIn": 27.5,
+    "odMm": 698.5,
+    "pcdIn": 25.0,
+    "pcdMm": 635.0,
+    "n": 20,
+    "bolt": "1-1/8",
+    "boltIn": 1.125,
+    "boltMm": 28.6,
+    "holeIn": 1.25,
+    "holeMm": 31.8,
+    "tfIn": 1.62,
+    "tfMm": 41.1
+   },
+   {
+    "nps": "24",
+    "odIn": 32.0,
+    "odMm": 812.8,
+    "pcdIn": 29.5,
+    "pcdMm": 749.3,
+    "n": 20,
+    "bolt": "1-1/4",
+    "boltIn": 1.25,
+    "boltMm": 31.8,
+    "holeIn": 1.375,
+    "holeMm": 34.9,
+    "tfIn": 1.81,
+    "tfMm": 46.0
+   }
+  ],
+  "300": [
+   {
+    "nps": "1/2",
+    "odIn": 3.75,
+    "odMm": 95.3,
+    "pcdIn": 2.62,
+    "pcdMm": 66.5,
+    "n": 4,
+    "bolt": "1/2",
+    "boltIn": 0.5,
+    "boltMm": 12.7,
+    "holeIn": 0.625,
+    "holeMm": 15.9,
+    "tfIn": 0.5,
+    "tfMm": 12.7
+   },
+   {
+    "nps": "3/4",
+    "odIn": 4.62,
+    "odMm": 117.3,
+    "pcdIn": 3.25,
+    "pcdMm": 82.6,
+    "n": 4,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.56,
+    "tfMm": 14.2
+   },
+   {
+    "nps": "1",
+    "odIn": 4.88,
+    "odMm": 124.0,
+    "pcdIn": 3.5,
+    "pcdMm": 88.9,
+    "n": 4,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.62,
+    "tfMm": 15.7
+   },
+   {
+    "nps": "1-1/4",
+    "odIn": 5.25,
+    "odMm": 133.4,
+    "pcdIn": 3.88,
+    "pcdMm": 98.6,
+    "n": 4,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.69,
+    "tfMm": 17.5
+   },
+   {
+    "nps": "1-1/2",
+    "odIn": 6.12,
+    "odMm": 155.4,
+    "pcdIn": 4.5,
+    "pcdMm": 114.3,
+    "n": 4,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 0.75,
+    "tfMm": 19.1
+   },
+   {
+    "nps": "2",
+    "odIn": 6.5,
+    "odMm": 165.1,
+    "pcdIn": 5.0,
+    "pcdMm": 127.0,
+    "n": 8,
+    "bolt": "5/8",
+    "boltIn": 0.625,
+    "boltMm": 15.9,
+    "holeIn": 0.75,
+    "holeMm": 19.1,
+    "tfIn": 0.81,
+    "tfMm": 20.6
+   },
+   {
+    "nps": "2-1/2",
+    "odIn": 7.5,
+    "odMm": 190.5,
+    "pcdIn": 5.88,
+    "pcdMm": 149.4,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 0.94,
+    "tfMm": 23.9
+   },
+   {
+    "nps": "3",
+    "odIn": 8.25,
+    "odMm": 209.6,
+    "pcdIn": 6.62,
+    "pcdMm": 168.1,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 1.06,
+    "tfMm": 26.9
+   },
+   {
+    "nps": "4",
+    "odIn": 10.0,
+    "odMm": 254.0,
+    "pcdIn": 7.88,
+    "pcdMm": 200.2,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 1.19,
+    "tfMm": 30.2
+   },
+   {
+    "nps": "5",
+    "odIn": 11.0,
+    "odMm": 279.4,
+    "pcdIn": 9.25,
+    "pcdMm": 235.0,
+    "n": 8,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 1.31,
+    "tfMm": 33.3
+   },
+   {
+    "nps": "6",
+    "odIn": 12.5,
+    "odMm": 317.5,
+    "pcdIn": 10.62,
+    "pcdMm": 269.7,
+    "n": 12,
+    "bolt": "3/4",
+    "boltIn": 0.75,
+    "boltMm": 19.1,
+    "holeIn": 0.875,
+    "holeMm": 22.2,
+    "tfIn": 1.38,
+    "tfMm": 35.1
+   },
+   {
+    "nps": "8",
+    "odIn": 15.0,
+    "odMm": 381.0,
+    "pcdIn": 13.0,
+    "pcdMm": 330.2,
+    "n": 12,
+    "bolt": "7/8",
+    "boltIn": 0.875,
+    "boltMm": 22.2,
+    "holeIn": 1.0,
+    "holeMm": 25.4,
+    "tfIn": 1.56,
+    "tfMm": 39.6
+   },
+   {
+    "nps": "10",
+    "odIn": 17.5,
+    "odMm": 444.5,
+    "pcdIn": 15.25,
+    "pcdMm": 387.4,
+    "n": 16,
+    "bolt": "1",
+    "boltIn": 1.0,
+    "boltMm": 25.4,
+    "holeIn": 1.125,
+    "holeMm": 28.6,
+    "tfIn": 1.81,
+    "tfMm": 46.0
+   },
+   {
+    "nps": "12",
+    "odIn": 20.5,
+    "odMm": 520.7,
+    "pcdIn": 17.75,
+    "pcdMm": 450.9,
+    "n": 16,
+    "bolt": "1-1/8",
+    "boltIn": 1.125,
+    "boltMm": 28.6,
+    "holeIn": 1.25,
+    "holeMm": 31.8,
+    "tfIn": 1.94,
+    "tfMm": 49.3
+   },
+   {
+    "nps": "14",
+    "odIn": 23.0,
+    "odMm": 584.2,
+    "pcdIn": 20.25,
+    "pcdMm": 514.4,
+    "n": 20,
+    "bolt": "1-1/8",
+    "boltIn": 1.125,
+    "boltMm": 28.6,
+    "holeIn": 1.25,
+    "holeMm": 31.8,
+    "tfIn": 2.06,
+    "tfMm": 52.3
+   },
+   {
+    "nps": "16",
+    "odIn": 25.5,
+    "odMm": 647.7,
+    "pcdIn": 22.5,
+    "pcdMm": 571.5,
+    "n": 20,
+    "bolt": "1-1/4",
+    "boltIn": 1.25,
+    "boltMm": 31.8,
+    "holeIn": 1.375,
+    "holeMm": 34.9,
+    "tfIn": 2.19,
+    "tfMm": 55.6
+   },
+   {
+    "nps": "18",
+    "odIn": 28.0,
+    "odMm": 711.2,
+    "pcdIn": 24.75,
+    "pcdMm": 628.7,
+    "n": 24,
+    "bolt": "1-1/4",
+    "boltIn": 1.25,
+    "boltMm": 31.8,
+    "holeIn": 1.375,
+    "holeMm": 34.9,
+    "tfIn": 2.31,
+    "tfMm": 58.7
+   },
+   {
+    "nps": "20",
+    "odIn": 30.5,
+    "odMm": 774.7,
+    "pcdIn": 27.0,
+    "pcdMm": 685.8,
+    "n": 24,
+    "bolt": "1-1/4",
+    "boltIn": 1.25,
+    "boltMm": 31.8,
+    "holeIn": 1.375,
+    "holeMm": 34.9,
+    "tfIn": 2.44,
+    "tfMm": 62.0
+   },
+   {
+    "nps": "24",
+    "odIn": 36.0,
+    "odMm": 914.4,
+    "pcdIn": 32.0,
+    "pcdMm": 812.8,
+    "n": 24,
+    "bolt": "1-1/2",
+    "boltIn": 1.5,
+    "boltMm": 38.1,
+    "holeIn": 1.625,
+    "holeMm": 41.3,
+    "tfIn": 2.69,
+    "tfMm": 68.3
+   }
+  ]
+ },
+ "wrench": {
+  "1/2": {
+   "af": "7/8",
+   "afIn": 0.875,
+   "afMm": 22.23
+  },
+  "5/8": {
+   "af": "1-1/16",
+   "afIn": 1.0625,
+   "afMm": 26.99
+  },
+  "3/4": {
+   "af": "1-1/4",
+   "afIn": 1.25,
+   "afMm": 31.75
+  },
+  "7/8": {
+   "af": "1-7/16",
+   "afIn": 1.4375,
+   "afMm": 36.51
+  },
+  "1": {
+   "af": "1-5/8",
+   "afIn": 1.625,
+   "afMm": 41.28
+  },
+  "1-1/8": {
+   "af": "1-13/16",
+   "afIn": 1.8125,
+   "afMm": 46.04
+  },
+  "1-1/4": {
+   "af": "2",
+   "afIn": 2.0,
+   "afMm": 50.8
+  },
+  "1-3/8": {
+   "af": "2-3/16",
+   "afIn": 2.1875,
+   "afMm": 55.56
+  },
+  "1-1/2": {
+   "af": "2-3/8",
+   "afIn": 2.375,
+   "afMm": 60.33
+  },
+  "1-5/8": {
+   "af": "2-9/16",
+   "afIn": 2.5625,
+   "afMm": 65.09
+  }
+ }
+}
